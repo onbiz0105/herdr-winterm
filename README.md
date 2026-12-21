@@ -36,3 +36,7 @@ Herdr(터미널과 AI 에이전트를 한 화면에서 쓰는 앱)를 Windows Te
 ## 자세한 설명
 
 단축키, 문제 해결, 되돌리기는 `manual.html`을 내려받아 브라우저로 여세요.
+
+## 라이선스
+
+Apache License 2.0 (`LICENSE`). Herdr에서 가져와 고친 파일은 `NOTICE.md`에 있습니다.

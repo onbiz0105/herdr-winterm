@@ -1,3 +1,4 @@
+// Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
 // One window for this launch's unpresented spotlights. The app supplies the
 // release range; only entries shown in full here count as presented.
 import { View, div, svg, image } from "gpui-kit";
