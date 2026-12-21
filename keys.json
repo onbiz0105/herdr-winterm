@@ -1,0 +1,37 @@
+{
+  "global": {
+    "ctrl-shift-p": "app.palette",
+    "alt-enter": "pane.split:right",
+    "alt-left": "pane.go:left",
+    "alt-right": "pane.go:right",
+    "alt-up": "pane.go:up",
+    "alt-down": "pane.go:down",
+    "alt-w": "pane.close",
+    "alt-q": "pane.close",
+    "alt-z": "pane.zoom",
+    "alt-s": "layout.toggle:sidebar",
+    "ctrl-=": "app.zoom_in",
+    "ctrl-+": "app.zoom_in",
+    "ctrl--": "app.zoom_out",
+    "ctrl-0": "app.zoom_reset",
+    "alt-shift-left": "pane.resize:left",
+    "alt-shift-right": "pane.resize:right",
+    "alt-shift-up": "pane.resize:up",
+    "alt-shift-down": "pane.resize:down"
+  },
+  "terminal": {
+    "ctrl-backspace": "send:\u0017",
+    "ctrl-left": "send:\u001bb",
+    "ctrl-right": "send:\u001bf",
+    "ctrl-shift-c": "terminal.copy",
+    "ctrl-shift-v": "terminal.paste",
+    "ctrl-shift-f": "terminal.search",
+    "ctrl-v": "terminal.paste_image",
+    "ctrl-insert": "terminal.copy",
+    "shift-insert": "terminal.paste",
+    "ctrl-=": "app.zoom_in",
+    "ctrl-+": "app.zoom_in",
+    "ctrl--": "app.zoom_out",
+    "ctrl-0": "app.zoom_reset"
+  }
+}
