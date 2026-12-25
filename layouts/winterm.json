@@ -1,5 +1,6 @@
 {
   "id": "root",
+  "toast": "winterm-toast",
   "type": "column",
   "options": {
     "pane_gaps": {
@@ -274,87 +275,29 @@
           "part": "header"
         }
       },
-      "background": "surface"
+      "background": "surface",
+      "resizable": false
+    },
+    {
+      "id": "agent-cards",
+      "type": "block",
+      "size": {
+        "px": 60
+      },
+      "hidden": true,
+      "resizable": false,
+      "background": "surface",
+      "content": {
+        "mod": "winterm-side",
+        "props": {
+          "part": "cards"
+        }
+      }
     },
     {
       "id": "body",
       "type": "row",
       "children": [
-        {
-          "id": "rail",
-          "type": "block",
-          "size": {
-            "px": 44
-          },
-          "resizable": false,
-          "content": {
-            "mod": "winterm-side",
-            "props": {
-              "part": "rail"
-            }
-          },
-          "min": 44,
-          "max": 44
-        },
-        {
-          "id": "sidebar",
-          "type": "column",
-          "size": {
-            "px": 268
-          },
-          "min": 44,
-          "max": 480,
-          "resizable": true,
-          "divider": {
-            "width": 1,
-            "color": "#00000000",
-            "hover": "accent"
-          },
-          "children": [
-            {
-              "id": "machines",
-              "type": "block",
-              "size": {
-                "weight": 2
-              },
-              "min": 60,
-              "content": {
-                "mod": "winterm-side",
-                "props": {
-                  "part": "machines"
-                }
-              }
-            },
-            {
-              "id": "agents",
-              "type": "block",
-              "size": {
-                "weight": 5
-              },
-              "min": 60,
-              "content": {
-                "mod": "winterm-agents",
-                "props": {
-                  "part": "agents"
-                }
-              }
-            },
-            {
-              "id": "spaces",
-              "type": "block",
-              "size": {
-                "weight": 3
-              },
-              "min": 60,
-              "content": {
-                "mod": "winterm-side",
-                "props": {
-                  "part": "spaces"
-                }
-              }
-            }
-          ]
-        },
         {
           "id": "work",
           "type": "column",
@@ -500,6 +443,21 @@
         "color": "border"
       },
       "resizable": true
+    },
+    {
+      "id": "status",
+      "type": "block",
+      "size": {
+        "px": 24
+      },
+      "resizable": false,
+      "background": "surface",
+      "content": {
+        "mod": "winterm-side",
+        "props": {
+          "part": "status"
+        }
+      }
     }
   ],
   "theme": "winterm-black",
@@ -511,5 +469,6 @@
     "width": 1,
     "color": "border"
   },
-  "resizable": false
+  "resizable": false,
+  "movable": false
 }

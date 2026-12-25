@@ -1,12 +1,22 @@
 // Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home } from "herdr";
+import { h_flex , HoverCard } from "gpui-base";
+import { panes, props, run, shared, setShared, theme, home, openOverlay } from "herdr";
+import { capped } from "./limit.js";
+import { park } from "./park.js";
+import { press, move, end } from "./drag.js";
+import { slotAt } from "./order.js";
 
 function icon(p, size, color) {
   if (!p?.icon) return null;
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
+
+// 창 이름은 세션 제목. 앞의 상태 기호와 뒤의 "| codex"는 뗀다. 제목이 없으면 빈 값.
+const session = title => {
+  const s = (title ?? "").replace(/^[^\p{L}\p{N}\p{Ps}]+/u, "").replace(/\s*\|\s*codex$/i, "").trim();
+  return /^(t\d+|claude( code)?|codex)$/i.test(s) || /^[~/]|@/.test(s) ? "" : s;
+};
 
 function folder(cwd) {
   if (!cwd) return "";
@@ -37,6 +47,10 @@ function programInk(theme, background) {
 // 선택 안 된 창 제목줄은 바탕색을 검정 쪽으로 7% 섞어 살짝 어둡게 한다. (이미 검정이면 그대로)
 const dim = hex => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.93).toString(16).padStart(2, "0")).join("");
 
+// 각진 라벨: 기본 tooltip 은 모양과 시간을 못 바꿔서 HoverCard 로 그린다
+const tip = (t, id, text, trigger) => HoverCard.new(`tip-${id}`).open_delay(600).close_delay(0).h_full().min_w(0).trigger(trigger)
+  .content(div().px(8).py(2).bg(t.popover).border_1().border_color(t.border).text_size(12).text_color(t.foreground).child(text));
+
 export default class Pane extends View {
   init() { this.hovered = false; }
 
@@ -49,9 +63,16 @@ export default class Pane extends View {
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        run(command, args);
+        run(...capped(command, args, panes()));
       })
       .child(svg(`mods/winterm-pane/${icon}.svg`).size(14));
+  }
+
+  caption(t, id, glyph, hint, action, danger) {
+    return div().id(id).w(40).h_full().flex().items_center().justify_center().text_color(t.muted)
+      .hover(s => s.bg(danger ? "#c42b1c" : t.hover).text_color(danger ? "#ffffff" : t.foreground)).cursor_pointer()
+      .on_click((_e, cx) => { cx.stop_propagation(); action(); })
+      .child(tip(t, id, hint, div().w(40).h_full().flex().items_center().justify_center().child(svg(`mods/winterm-pane/${glyph}.svg`).size(14))));
   }
 
   render() {
@@ -59,12 +80,14 @@ export default class Pane extends View {
     const all = panes();
     const p = all.find(p => p.pane === pane);
     if (!p) return div();
+    // 빈 화면 칸은 창처럼 보이지 않게 제목줄(이름, 버튼, 선)을 그리지 않는다
+    if (p.mod === "winterm-empty") return div().size_full().bg(theme().background);
     const base = theme();
     const background = p.program_background;
     const t = background ? programInk(base, background) : base;
     // A program that sets no title leaves the terminal's address ("t16"): that isn't a name.
     const title = p.title && p.title !== p.terminal && !/^t\d+$/.test(p.title) ? p.title : null;
-    const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
+    const name = p.name || (p.program?.agent && session(p.title)) || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
     const pic = icon(p.program, 14, p.focused ? t.foreground : t.dim);
     const st = p.status;
     return h_flex()
@@ -79,6 +102,20 @@ export default class Pane extends View {
       .text_size(12.5)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
+      // 제목줄 끌기: 다른 창 위로 가면 바로 자리가 바뀐다. 창 밖(위·아래 바)에서 놓으면 원래대로
+      .cursor_grab()
+      .on_mouse_down("left", () => press(pane))
+      .on_window_mouse_up("left", (e) => {
+        const g = shared("wt.grab");
+        if (g?.pane === pane) end(slotAt(g.slots, e.position) < 0);
+      })
+      .on_window_mouse_move((e) => {
+        // 이 창의 자리를 적어 둔다. 옮길 길 미리보기가 읽는다
+        const b = e.bounds, rect = b && { x: b.x, y: b.y, w: b.width };
+        if (rect && JSON.stringify(shared(`wt.rect.${pane}`)) !== JSON.stringify(rect)) setShared(`wt.rect.${pane}`, rect);
+        if (shared("wt.grab")?.pane !== pane) return;
+        if (e.pressed_button === "left") move(e.position); else end(true);
+      })
       .when(Boolean(pic), (el) => el.child(div().flex_none().opacity(p.focused || background ? 1 : 0.6).child(pic)))
       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(p.focused ? t.foreground : t.muted).child(name))
       .when(p.zoomed, el => el.child(h_flex().id(`ph-zoomed-${pane}`).flex_none().h(20).px(7).gap(5).items_center().rounded(6)
@@ -93,8 +130,12 @@ export default class Pane extends View {
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
-        .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
-        .child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))
-        .child(this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane })));
+        .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane })))
+      // 윈도우 창 버튼: 최소화(숨기기) / 최대화 / 닫기(확인 후 종료). 항상 보인다.
+      .child(h_flex().flex_none().mr(-14).h_full()
+        .when(Boolean(p.terminal), el => el.child(this.caption(t, `ph-min-${pane}`, "hide", "최소화 (작업은 계속)", () => park(p.terminal))))
+        .child(this.caption(t, `ph-max-${pane}`, p.zoomed ? "unzoom" : "zoom", p.zoomed ? "원래 크기" : "최대화", () => run("pane.zoom", { pane })))
+        .child(this.caption(t, `ph-x-${pane}`, "close", "닫기 (작업 종료)", () => openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
+          props: { title: "창을 닫을까요?", detail: `"${name}" 작업이 종료됩니다.`, command: { name: "pane.close", args: { pane } } } }), true)));
   }
 }

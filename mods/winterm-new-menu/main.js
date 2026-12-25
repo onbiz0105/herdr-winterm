@@ -1,7 +1,8 @@
-// Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
+import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared, terminals } from "herdr";
+import { capped } from "./limit.js";
+import { nextSpot } from "./next.js";
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
 const KNOWN = "new-menu.agents";
@@ -58,6 +59,13 @@ function shortcut(name) {
   return formatShortcut(k?.keys, window()?.platform === "macos");
 }
 
+
+function openTerminal(argv) {
+  const at = nextSpot(panes(), terminals()), more = argv ? { argv } : {};
+  if (at) run("pane.split", { pane: at.pane, direction: at.place, ...more });
+  else run(...capped("terminal.open", { ...more, place: "right" }, panes()));
+}
+
 export default class NewMenu extends View {
   init(_props, cx) {
     const machine = spaces().find(s => s.active)?.machine;
@@ -84,7 +92,7 @@ export default class NewMenu extends View {
   render() {
     const t = theme();
     const space = spaces().find(s => s.active);
-    const startAgent = agent => run("tab.new", { space: space?.id, argv: agent.run });
+    const startAgent = agent => openTerminal(agent.run);
     const installed = this.agents.filter(a => a.installed);
     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
     return v_flex().min_h(0).w_full().h(Math.min(400, 131 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 24)).bg(t.popover).border_1().border_color(t.border).text_size(12.5)
@@ -96,7 +104,7 @@ export default class NewMenu extends View {
         closeOverlay(props().overlay);
         startAgent(agent);
       })
-      .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new")))
+      .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => openTerminal()))
       .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Start an agent"))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,

@@ -33,5 +33,10 @@
     "ctrl-+": "app.zoom_in",
     "ctrl--": "app.zoom_out",
     "ctrl-0": "app.zoom_reset"
+  },
+  "layout:winterm": {
+    "alt-enter": "winterm-side.open",
+    "alt-right": "winterm-side.next",
+    "alt-left": "winterm-side.prev"
   }
 }

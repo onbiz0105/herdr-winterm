@@ -2,6 +2,7 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions, openOverlay } from "herdr";
+import { capped } from "./limit.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -222,6 +223,12 @@ export class AgentList {
         .child(svg(`mods/winterm-agents/icons/chevron-${folded ? "right" : "down"}-11.svg`).size(11))
         .when(folded, btn => btn.child(String(members.length)))))
       .when(this.hovered === a.address, el => el.child(
+        div().id(`hide-${a.address}`).p(2).flex_none().text_color(t.dim).cursor_pointer()
+          .hover(s => s.bg(t.hover).text_color(t.foreground))
+          .tooltip("Hide pane (keeps running)")
+          .on_click((_e, cx) => { cx.stop_propagation(); run("terminal.park", { terminal: a.address }); })
+          .child(svg("mods/winterm-agents/icons/minus-13.svg").size(13))))
+      .when(this.hovered === a.address, el => el.child(
         div().id(`rename-${a.address}`).p(2).flex_none().text_color(t.dim).cursor_pointer()
           .hover(s => s.bg(t.hover).text_color(t.foreground))
           .tooltip("Rename agent")
@@ -322,7 +329,7 @@ export class AgentList {
       const at = st === "working" ? groups.findIndex(g => g.id === "status-idle") : -1;
       if (at >= 0) groups.splice(at, 0, empty); else groups.push(empty);
     }
-    return groups.flatMap(({ id, label, members, state }) => {
+    const sectionRows = groups.flatMap(({ id, label, members, state }) => {
       const idle = state === "idle";
       const open = idle ? this.idleOpen : !this.folded.has(id);
       const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
@@ -358,5 +365,20 @@ export class AgentList {
             .children(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority))));
       }) : [])];
     });
+    return [...sectionRows, ...this.hiddenRows(t, all)];
+  }
+
+  // Agents still running with no pane (hidden). Helpers stay under their parent instead.
+  hiddenRows(t, all) {
+    const shownNow = new Set(panes().map(p => p.terminal));
+    const hidden = all.filter(k => k.state === "live" && !k.parent && k.program?.agent && !shownNow.has(k.address));
+    if (!hidden.length) return [];
+    const header = h_flex().h(22).pl(26).pr(8).flex_none().items_center().gap(4).text_size(11).text_color(t.dim)
+      .child(div().font_semibold().child("HIDDEN")).child(div().child(String(hidden.length)));
+    return [header, ...hidden.map(k => h_flex().id(`hidden-${k.address}`).h(20).pl(26).pr(8).gap(4).flex_none().items_center()
+      .hover(s => s.bg(t.hover)).cursor_pointer().tooltip("Show again")
+      .on_click(() => run(...capped("terminal.keep", { terminal: k.address, place: "right" }, panes())))
+      .when(Boolean(k.program?.icon), el => el.child(div().w(16).flex_none().child(appIcon(k.program, 15, t))))
+      .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(k.name || k.program?.name || k.address)))];
   }
 }

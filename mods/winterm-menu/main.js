@@ -7,6 +7,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec } from "herdr";
+import { capped } from "./limit.js";
+import { park } from "./park.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -26,6 +28,13 @@ function items(p, git) {
   p = p ?? {};
   const tg = p.target ?? {};
   switch (p.tab) {
+    case "agent":
+      return [
+        ["Rename", "pane.rename", { pane: tg.pane }],
+        [tg.pinned ? "Unpin" : "Pin to front", "terminal.pin", { terminal: tg.terminal, pinned: !tg.pinned }],
+        ["Minimize", "terminal.park", { terminal: tg.terminal }],
+        ["Close (ends task)", "confirm.close", { pane: tg.pane, name: tg.name }],
+      ];
     case "pane": {
       // A kept sub-agent can go back under its parent, still running.
       const all = terminals();
@@ -82,7 +91,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : command === "terminal.park" ? "minus" : command === "terminal.pin" ? (args?.pinned === false ? "pin-off" : "pin") : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 
@@ -161,11 +170,14 @@ export default class Menu extends View {
     const it = items(props(), this.git)[i];
     if (!it) return;
     closeOverlay(props()?.overlay);
-    if (it[1] === "worktree") openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
+    if (it[1] === "confirm.close") openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
+      props: { title: "Close window?", detail: `"${it[2].name}" will be terminated.`, command: { name: "pane.close", args: { pane: it[2].pane } } } });
+    else if (it[1] === "worktree") openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else if (it[1].endsWith(".rename")) {
       const kind = it[1].split(".")[0], cur = kind === "space" ? spaces().find(s => s.id === it[2].id)?.name ?? "" : "";
       openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: `Rename ${kind}`, value: cur, command: { name: it[1], args: it[2] } } });
-    } else run(it[1], it[2]);
+    } else if (it[1] === "terminal.park") park(it[2].terminal);
+    else run(...capped(it[1], it[2], panes()));
   }
 
   render(cx) {

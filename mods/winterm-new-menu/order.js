@@ -1,0 +1,24 @@
+// pane 과 같은 탭의 창들, 화면 순서대로.
+export function tabIds(all, pane) {
+  const tab = all.find(p => p.pane === pane)?.tab;
+  return all.filter(p => p.tab === tab).map(p => p.pane);
+}
+
+// 옮길 창(from)이 to 자리까지 가려면 차례로 자리를 바꿔야 하는 상대들. 다른 탭이면 null.
+export function swaps(all, from, to) {
+  const ids = tabIds(all, from);
+  const a = ids.indexOf(from), b = ids.indexOf(to);
+  if (a < 0 || b < 0) return null;
+  return a < b ? ids.slice(a + 1, b + 1) : ids.slice(b, a).reverse();
+}
+
+// 창 자리들(제목줄이 잰 { x, y, w })을 테두리까지의 네모로. 아래에 다른 창이 있으면 그 위에서 끝난다
+export function boxes(rects, floor) {
+  return rects.map(r => r && {
+    x: r.x - 1, y: r.y - 1, w: r.w + 2,
+    h: Math.min(floor, ...rects.filter(o => o && o.y > r.y && o.x < r.x + r.w && r.x < o.x + o.w).map(o => o.y - 5)) - (r.y - 1),
+  });
+}
+
+// 그 점이 들어 있는 자리 번호, 없으면 -1
+export const slotAt = (slots, p) => slots.findIndex(s => s && p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h);

@@ -129,8 +129,8 @@ export class SidebarMenu {
       } },
       ...(this.git ? [worktree("New worktree", "new"), worktree("Open worktree", "open")] : []),
       ...(this.git === "linked" ? [worktree("Remove worktree", "remove")] : []),
-      { label: "Color", icon: "circle-check", sub: true, action: () => this.openSub("color") },
-      { label: "Mark", icon: "circle-check", sub: true, action: () => this.openSub("shape") },
+      { label: "Color", swatch: shared("space.colors")?.[id] ?? DEFAULT_COLOR, sub: true, action: () => this.openSub("color") },
+      { label: "Mark", shape: shared("space.markShape") === "square" ? 3 : 5, sub: true, action: () => this.openSub("shape") },
       { ...command("Close", "x", "space.close"), separated: true },
     ];
   }
@@ -146,7 +146,7 @@ export class SidebarMenu {
   // 오른쪽 옆에 두 번째 컨텍스트 메뉴를 연다. 위치는 누른 줄의 오른쪽 끝에 맞춘다.
   openSub(kind) {
     const p = this.pos;
-    openOverlay({ mod: "winterm-agents", kind: "popup", frame: "none", ...(p ? { at: p } : {}), width: 170, height: kind === "color" ? 6 * 24 + 2 : 2 * 24 + 2,
+    openOverlay({ mod: "winterm-agents", kind: "popup", frame: "none", ...(p ? { at: p } : {}), width: 170, height: kind === "color" ? PALETTE.length * 30 + 2 : 2 * 30 + 2,
       props: { menu: kind, space: this.options.space, parent: props().overlay } });
   }
 
@@ -174,6 +174,8 @@ export class SidebarMenu {
     const menu = this.options.menu === "space" ? this.spaceItems() : this.options.menu === "sort" ? this.sortItems()
       : this.options.menu === "color" || this.options.menu === "shape" ? this.subItems() : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
+    // 공간 메뉴(와 그 옆 색·모양 메뉴)는 공간 목록 줄 높이(30)에 맞춘다
+    const line = ["space", "color", "shape"].includes(this.options.menu) ? 30 : 24;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).bg(t.popover).border_1().border_color(t.border).text_size(12.5)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))
       .on_key_down((e, cx) => {
@@ -197,7 +199,7 @@ export class SidebarMenu {
       })
       .children(menu.flatMap((item, i) => {
         const color = false;
-        const row = h_flex().id(`menu-item-${i}`).h(24).px(8).gap(9).items_center().flex_none()
+        const row = h_flex().id(`menu-item-${i}`).h(line).px(8).gap(9).items_center().flex_none()
           .text_color(t.foreground).when(i === this.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover)).cursor_pointer()
           .on_mouse_down("left", e => { if (e.local_position) this.pos = { x: e.position.x - e.local_position.x + 216, y: e.position.y - e.local_position.y - 1 }; })
           .on_click((_e, cx) => {
