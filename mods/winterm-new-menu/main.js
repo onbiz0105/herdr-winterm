@@ -1,8 +1,12 @@
+import { T } from "./i18n.js";
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared, terminals } from "herdr";
 import { capped } from "./limit.js";
 import { nextSpot } from "./next.js";
+
+// 에이전트 아이콘은 색 없이 한 가지 색으로 칠한다
+const mono = (path) => path.replace(/^.*\/(codex|kiro)\.svg$/, "mods/winterm-side/$1.svg");
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
 const KNOWN = "new-menu.agents";
@@ -104,15 +108,15 @@ export default class NewMenu extends View {
         closeOverlay(props().overlay);
         startAgent(agent);
       })
-      .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => openTerminal()))
-      .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Start an agent"))
+      .child(this.row("terminal", svg("icons/shell.svg").size(14), T("Terminal", "터미널"), () => openTerminal()))
+      .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child(T("Start an agent", "에이전트 시작")))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
-        .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,
+        .children(choices.map((a, i) => this.row(a.key, svg(mono(a.icon)).size(16).text_color(t.foreground), a.name,
           () => startAgent(a), a.installed ? (i < 9 ? String(i + 1) : "") : "not installed", a.installed)))
-        .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? "Could not check installed agents" : "Checking installed agents…"))))
+        .when(this.failed || this.agents.length === 0, el => el.child(div().px(9).py(6).text_color(t.dim).child(this.failed ? T("Could not check installed agents", "설치된 에이전트를 확인할 수 없습니다") : T("Checking installed agents…", "설치된 에이전트 확인 중…")))))
       .child(div().h(1).mx(7).my(4).bg(t.border))
-      .child(this.row("space", div().w(14).child("+"), "New space", () => run("space.new"), shortcut("space.new")))
-      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), "New worktree…", () => openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
-      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), "Open worktree\u2026", () => openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
+      .child(this.row("space", div().w(14).child("+"), T("New space", "새 스페이스"), () => run("space.new"), shortcut("space.new")))
+      .child(this.row("worktree", svg("mods/workspace-chrome/branch.svg").size(14), T("New worktree…", "새 worktree…"), () => openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", width: 460, height: 280, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "new" } }), "", Boolean(space)))
+      .child(this.row("worktree-open", svg("mods/workspace-chrome/branch.svg").size(14), T("Open worktree\u2026", "worktree 열기…"), () => openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", width: 560, height: 480, props: { space: space?.id, folder: panes().find(p => p.focused)?.cwd, action: "open" } }), "", Boolean(space)));
   }
 }

@@ -1,8 +1,9 @@
 // 파란 틀. 옮길 자리(shared wt.ghost)를 따라 미끄러지고, 끌기가 끝나면 끌던 쪽이 닫는다.
+import { cfg } from "./cfg.js";
 import { View, div } from "gpui-kit";
 import { props, closeOverlay, shared, setShared, theme } from "herdr";
 
-const SLIDE = { duration: 110, easing: "ease-out" };
+const SLIDE = { get duration() { return cfg("anim") ? 110 : 0; }, easing: "ease-out" };
 
 export default class Ghost extends View {
   init(_props, cx) {

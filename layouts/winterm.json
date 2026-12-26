@@ -3,6 +3,76 @@
   "toast": "winterm-toast",
   "type": "column",
   "options": {
+    "cards_place": {
+      "kind": "choice",
+      "label": "Card position",
+      "description": "Where the agent cards open.",
+      "default": "top",
+      "choices": [
+        {
+          "value": "top",
+          "label": "Top"
+        },
+        {
+          "value": "bottom",
+          "label": "Bottom"
+        },
+        {
+          "value": "side",
+          "label": "Left"
+        },
+        {
+          "value": "right",
+          "label": "Right"
+        }
+      ],
+      "set": {
+        "top": {
+          "agent-cards-bottom": {
+            "hidden": true
+          },
+          "agent-cards-side": {
+            "hidden": true
+          },
+          "agent-cards-right": {
+            "hidden": true
+          }
+        },
+        "bottom": {
+          "agent-cards": {
+            "hidden": true
+          },
+          "agent-cards-side": {
+            "hidden": true
+          },
+          "agent-cards-right": {
+            "hidden": true
+          }
+        },
+        "side": {
+          "agent-cards": {
+            "hidden": true
+          },
+          "agent-cards-bottom": {
+            "hidden": true
+          },
+          "agent-cards-right": {
+            "hidden": true
+          }
+        },
+        "right": {
+          "agent-cards": {
+            "hidden": true
+          },
+          "agent-cards-bottom": {
+            "hidden": true
+          },
+          "agent-cards-side": {
+            "hidden": true
+          }
+        }
+      }
+    },
     "pane_gaps": {
       "kind": "choice",
       "label": "Pane gaps",
@@ -200,54 +270,6 @@
           }
         }
       }
-    },
-    "sidebar_button": {
-      "kind": "choice",
-      "label": "Sidebar button",
-      "description": "What clicking the sidebar button does.",
-      "default": "hide",
-      "choices": [
-        {
-          "value": "rail",
-          "label": "Fold to rail"
-        },
-        {
-          "value": "hide",
-          "label": "Hide"
-        }
-      ]
-    },
-    "space_marks": {
-      "kind": "choice",
-      "label": "Space marks",
-      "description": "How spaces are marked in the sidebar.",
-      "default": "color",
-      "choices": [
-        {
-          "value": "color",
-          "label": "Color"
-        },
-        {
-          "value": "letter",
-          "label": "Letter"
-        }
-      ]
-    },
-    "helpers": {
-      "kind": "choice",
-      "label": "Helpers",
-      "description": "How an agent's helpers start in the agents list. Your own folds are kept.",
-      "default": "show",
-      "choices": [
-        {
-          "value": "show",
-          "label": "Show"
-        },
-        {
-          "value": "folded",
-          "label": "Folded"
-        }
-      ]
     }
   },
   "preview": "mods/sheet-tabs/preview.svg",
@@ -298,6 +320,24 @@
       "id": "body",
       "type": "row",
       "children": [
+        {
+          "id": "agent-cards-side",
+          "type": "block",
+          "size": {
+            "px": 240
+          },
+          "min": 180,
+          "max": 420,
+          "hidden": true,
+          "background": "surface",
+          "content": {
+            "mod": "winterm-side",
+            "props": {
+              "part": "cards",
+              "dir": "side"
+            }
+          }
+        },
         {
           "id": "work",
           "type": "column",
@@ -436,6 +476,24 @@
               "children": []
             }
           ]
+        },
+        {
+          "id": "agent-cards-right",
+          "type": "block",
+          "size": {
+            "px": 240
+          },
+          "min": 180,
+          "max": 420,
+          "hidden": true,
+          "background": "surface",
+          "content": {
+            "mod": "winterm-side",
+            "props": {
+              "part": "cards",
+              "dir": "right"
+            }
+          }
         }
       ],
       "divider": {
@@ -443,6 +501,23 @@
         "color": "border"
       },
       "resizable": true
+    },
+    {
+      "id": "agent-cards-bottom",
+      "type": "block",
+      "size": {
+        "px": 60
+      },
+      "hidden": true,
+      "resizable": false,
+      "background": "surface",
+      "content": {
+        "mod": "winterm-side",
+        "props": {
+          "part": "cards",
+          "dir": "bottom"
+        }
+      }
     },
     {
       "id": "status",

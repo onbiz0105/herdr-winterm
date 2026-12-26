@@ -7,10 +7,12 @@
 // mod.json. Enter runs, ↑/↓ move, Esc closes.
 // The app's own mod: rewritten from the binary on every start.
 
+import { T } from "./i18n.js";
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exists, readdir, readFile } from "fs/promises";
-import { appHome, commands, layouts, keys, run, theme, themes, settings, props, closeOverlay, openOverlay, shared, window as win, panes } from "herdr";
+import { appHome, commands, layouts, keys, run, theme, themes, settings, props, closeOverlay, openOverlay, shared, window as win, panes, spaces, terminals } from "herdr";
+import { guarded } from "./keep.js";
 import { capped } from "./limit.js";
 
 // The list keeps one height while you move: rows and group titles have fixed
@@ -21,6 +23,9 @@ const SHOWN = 10;
 const ROW_H = 32;
 const HEAD_H = 26;
 const LIST_H = SHOWN * ROW_H;
+// 명령 이름과 묶음은 영어가 열쇠. 화면에 그릴 때만 바꾼다
+const KO = {"Recent": "최근", "Tab": "탭", "Pane": "창", "Space": "스페이스", "Layout": "레이아웃", "Terminal": "터미널", "Agent": "에이전트", "Window": "앱 창", "Mod": "Mod", "App": "앱", "New tab": "새 탭", "Go to space or tab…": "스페이스·탭으로 이동…", "Rename tab": "탭 이름 바꾸기", "Close tab": "탭 닫기", "Next tab": "다음 탭", "Previous tab": "이전 탭", "Split right": "오른쪽으로 나누기", "Split down": "아래로 나누기", "Close pane": "칸 닫기", "Zoom pane": "창 확대", "Focus pane left": "왼쪽 창으로", "Focus pane right": "오른쪽 창으로", "Focus pane up": "위 창으로", "Focus pane down": "아래 창으로", "Swap pane left": "왼쪽 창과 바꾸기", "Swap pane right": "오른쪽 창과 바꾸기", "Swap pane up": "위 창과 바꾸기", "Swap pane down": "아래 창과 바꾸기", "New space": "새 스페이스", "Rename space": "스페이스 이름 바꾸기", "Close space": "스페이스 닫기", "Next space": "다음 스페이스", "Previous space": "이전 스페이스", "Next layout": "다음 레이아웃", "Reset layout": "레이아웃 초기화", "Duplicate layout": "레이아웃 복제", "Duplicate mod": "Mod 복제", "New terminal": "새 터미널", "Copy": "복사", "Paste": "붙여넣기", "Next agent": "다음 에이전트", "Previous agent": "이전 에이전트", "Minimize window": "앱 창 최소화", "Maximize window": "앱 창 최대화", "Close window": "앱 창 닫기", "Settings": "설정", "Keys": "단축키", "Welcome": "시작 안내", "What's new": "새 소식", "Reset to the default screen": "기본 화면으로 되돌리기", "Zoom in": "확대", "Zoom out": "축소", "Reset zoom": "확대 초기화", "Quit Herdr": "Herdr 종료"};
+const tr = s => T(s, KO[s] ?? s);
 const GROUPS = ["Recent", "Tab", "Pane", "Space", "Layout", "Terminal", "Agent", "Window", "Mod", "App"];
 
 // The palette's names for commands: [command, args, group, title, keywords].
@@ -74,9 +79,17 @@ const HIDDEN = new Set([
   "app.palette", "app.hide", "app.hide_others", "app.show_all", "app.theme", "app.settings",
 ]);
 
+// NAMED 에 없는 명령의 한글 이름
+const KO_CMD = {"pane.rename": "창 이름 바꾸기", "terminal.select_all": "전체 선택", "terminal.select": "글 선택", "terminal.clear_selection": "선택 해제", "terminal.scroll": "터미널 스크롤", "terminal.paste_image": "그림 붙여넣기", "terminal.search": "터미널에서 찾기", "app.feedback": "의견 보내기", "app.check_updates": "업데이트 확인", "app.download_update": "업데이트 내려받기", "app.update_core": "코어 업데이트", "app.update": "업데이트 설치", "app.restart": "Herdr 다시 시작"};
+
 function titleOf(name) {
   const [noun, verb] = name.split(".");
   return { group: noun.charAt(0).toUpperCase() + noun.slice(1), title: `${verb.replace(/_/g, " ")} ${noun}`.replace(/^./, (c) => c.toUpperCase()) };
+}
+
+function koTitle(name) {
+  const t = titleOf(name);
+  return { ...t, title: T(t.title, KO_CMD[name] ?? t.title) };
 }
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -156,7 +169,7 @@ function entries(mods = []) {
   const shown = layouts();
   for (const l of shown) {
     const t = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" }[l] ?? l.charAt(0).toUpperCase() + l.slice(1);
-    list.push({ name: "layout.switch", args: { name: l }, group: "Layout", title: `Layout: ${t}`, words: `look ${l}` });
+    list.push({ name: "layout.switch", args: { name: l }, group: "Layout", title: T(`Layout: ${t}`, `레이아웃: ${t}`), words: `look ${l}` });
   }
   // `app.theme` sets the half of its theme's lightness, so only the themes
   // that can show now are offered: dark ones in a dark window, light ones in a
@@ -164,13 +177,13 @@ function entries(mods = []) {
   const dark = Boolean(settings().dark);
   for (const { name, light } of themes()) {
     if (Boolean(light) === dark || (name !== shared("layout") && shown.includes(name))) continue;
-    list.push({ name: "app.theme", args: { name }, group: "App", title: `Theme: ${name.replace(/-/g, " ")}`, words: "colors look" });
+    list.push({ name: "app.theme", args: { name }, group: "App", title: T(`Theme: ${name.replace(/-/g, " ")}`, `테마: ${name.replace(/-/g, " ")}`), words: "colors look" });
   }
   // Anything new in the app shows up too, until it gets a better name here.
   const named = new Set(NAMED.map(([n]) => n));
   for (const c of known.values()) {
     if (named.has(c.name) || HIDDEN.has(c.name) || c.args.some((a) => a.required && a.name !== "name")) continue;
-    list.push({ name: c.name, args: {}, ...titleOf(c.name), words: c.about });
+    list.push({ name: c.name, args: {}, ...koTitle(c.name), words: `${titleOf(c.name).title} ${c.about}` });
   }
   const all = list.map((e) => ({ ...e, id: `${e.name}:${JSON.stringify(e.args)}` }));
   if (!mods.length) return all;
@@ -279,7 +292,7 @@ function fuzzy(q, text) {
 export default class Palette extends View {
   init(_props, cx) {
     this.query = "";
-    this.input = InputState.new({ placeholder: "Type a command…" });
+    this.input = InputState.new({ placeholder: T("Type a command…", "명령 입력…") });
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; cx.notify(); });
     this.input.on("submit", () => this.go(this.rows()[this.at]?.e));
     this.input.focus();
@@ -309,11 +322,14 @@ export default class Palette extends View {
     this.close();
     if (e.name === "mod.clone" && !e.args.name) {
       openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: {
-        title: "Duplicate mod", hint: "Mod to copy; creates <name>-copy",
+        title: T("Duplicate mod", "Mod 복제"), hint: T("Mod to copy; creates <name>-copy", "복제할 mod 이름 (<name>-copy 생성)"),
         command: { name: "mod.clone", args: {} },
       } });
     } else {
-      run(...capped(e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args, panes()));
+      // 앱 기본 설정창은 영어라서 한글로 바꾼 창을 연다
+      if (e.name === "app.settings") { openOverlay({ mod: "winterm-settings", kind: "dialog", frame: "none", width: 920 }); return; }
+      const call = capped(e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args, panes());
+      for (const c of guarded(...call, spaces(), panes(), terminals())) run(...c);
     }
   }
 
@@ -330,8 +346,8 @@ export default class Palette extends View {
     const rank = (e) => this.recent.indexOf(e.id);
     return all
       .map((e) => {
-        const title = fuzzy(q, e.title);
-        const more = fuzzy(q, `${e.group} ${e.title} ${e.name} ${e.words}`);
+        const title = fuzzy(q, tr(e.title));
+        const more = fuzzy(q, `${tr(e.group)} ${tr(e.title)} ${e.group} ${e.title} ${e.name} ${e.words}`);
         const best = title ?? (more && { score: more.score - 4, hits: [] });
         return best && { e, score: best.score, hits: best.hits };
       })
@@ -395,7 +411,7 @@ export default class Palette extends View {
     const list = [];
     rows.forEach((r, i) => {
       const { head, title, row } = tops[i];
-      if (head && visible(title, row)) list.push(place(h_flex(), title, row).px(14).pb(4).items_end().text_size(11).font_semibold().text_color(t.dim).child(r.head));
+      if (head && visible(title, row)) list.push(place(h_flex(), title, row).px(14).pb(4).items_end().text_size(11).font_semibold().text_color(t.dim).child(tr(r.head)));
       if (!visible(row, row + ROW_H)) return;
       const on = i === this.at;
       const k = keyOf(r.e, bound);
@@ -412,8 +428,8 @@ export default class Palette extends View {
           .when(on, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click(() => this.go(r.e))
-          .child(div().flex_1().min_w(0).child(this.title(t, r.e.title, r.hits, on)))
-          .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(r.e.group)))
+          .child(div().flex_1().min_w(0).child(this.title(t, tr(r.e.title), r.hits, on)))
+          .when(Boolean(this.query), (el) => el.child(div().text_size(11.5).text_color(t.dim).child(tr(r.e.group))))
           .when(Boolean(k), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(formatShortcut(k, mac)))),
       );
     });
@@ -470,7 +486,7 @@ export default class Palette extends View {
                 cx.notify();
               })
               .children(fixed ? list : [v_flex().children(list)])
-          : div().px(16).py(14).text_size(13).text_color(t.dim).child(`Nothing matches "${this.query}". Places are in the picker.`),
+          : div().px(16).py(14).text_size(13).text_color(t.dim).child(T(`Nothing matches "${this.query}". Places are in the picker.`, `"${this.query}" 검색 결과 없음`)),
       );
   }
 }

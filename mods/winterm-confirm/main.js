@@ -3,20 +3,24 @@
 // dialog with props { title, detail, command: { name, args } }.
 // Enter confirms (runs the command), Esc cancels.
 
+import { cfg } from "./cfg.js";
+import { T } from "./i18n.js";
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, theme } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, terminals } from "herdr";
+import { guarded } from "./keep.js";
 
 export default class Confirm extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.handle.focus();
+    if (cfg("confirm") === "never") this.yes(); // 설정: 확인 안 함
   }
 
   yes() {
     const p = props();
     closeOverlay(p.overlay);
-    run(p.command.name, p.command.args ?? {});
+    for (const c of guarded(p.command.name, p.command.args ?? {}, spaces(), panes(), terminals())) run(...c);
   }
 
   render(cx) {
@@ -40,15 +44,15 @@ export default class Confirm extends View {
       .bg(t.popover)
       .border_1().border_color(t.border)
       .text_size(13)
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(p.title ?? "Are you sure?")).child(div().text_size(11).text_color(t.dim).child("Esc")))
+      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(p.title ?? T("Are you sure?", "계속하시겠습니까?"))).child(div().text_size(11).text_color(t.dim).child("Esc")))
       .child(div().flex_1().min_h(0).overflow_y_scrollbar().text_color(t.muted).child(p.detail ?? ""))
       .child(
         h_flex()
           .justify_end()
           .gap(8)
           .text_size(12)
-          .child(button("no", "Cancel", t.raised, t.foreground, () => closeOverlay(props().overlay)))
-          .child(button("yes", "Confirm", t.solid, t.solid_foreground, () => this.yes())),
+          .child(button("no", T("Cancel", "취소"), t.raised, t.foreground, () => closeOverlay(props().overlay)))
+          .child(button("yes", T("Confirm", "확인"), t.solid, t.solid_foreground, () => this.yes())),
       );
   }
 }

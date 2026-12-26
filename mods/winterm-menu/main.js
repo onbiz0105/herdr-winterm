@@ -4,9 +4,11 @@
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
 // a command "worktree" opens the worktree dialog instead.
 
+import { T } from "./i18n.js";
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec } from "herdr";
+import { guarded } from "./keep.js";
 import { capped } from "./limit.js";
 import { park } from "./park.js";
 
@@ -30,10 +32,10 @@ function items(p, git) {
   switch (p.tab) {
     case "agent":
       return [
-        ["Rename", "pane.rename", { pane: tg.pane }],
-        [tg.pinned ? "Unpin" : "Pin to front", "terminal.pin", { terminal: tg.terminal, pinned: !tg.pinned }],
-        ["Minimize", "terminal.park", { terminal: tg.terminal }],
-        ["Close (ends task)", "confirm.close", { pane: tg.pane, name: tg.name }],
+        [T("Rename", "이름 바꾸기"), "pane.rename", { pane: tg.pane }],
+        [tg.pinned ? T("Unpin", "고정 해제") : T("Pin to front", "맨 앞에 고정"), "terminal.pin", { terminal: tg.terminal, pinned: !tg.pinned }],
+        [T("Minimize", "최소화"), "terminal.park", { terminal: tg.terminal }],
+        [T("Close (ends task)", "닫기 (작업 종료)"), "confirm.close", { pane: tg.pane, name: tg.name }],
       ];
     case "pane": {
       // A kept sub-agent can go back under its parent, still running.
@@ -48,44 +50,44 @@ function items(p, git) {
       return [
         ...(inTab
           ? [
-              ["Rename", "pane.rename", { pane: tg.pane }],
-              ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
-              ["Split down", "pane.split", { direction: "down", pane: tg.pane }],
-              ["Zoom", "pane.zoom", { pane: tg.pane }],
+              [T("Rename", "이름 바꾸기"), "pane.rename", { pane: tg.pane }],
+              [T("Split right", "오른쪽으로 나누기"), "pane.split", { direction: "right", pane: tg.pane }],
+              [T("Split down", "아래로 나누기"), "pane.split", { direction: "down", pane: tg.pane }],
+              [T("Zoom", "확대"), "pane.zoom", { pane: tg.pane }],
             ]
           : []),
         ...(term
           ? [
               toProgram
-                ? ["Use Herdr right-click menu", "terminal.right_click", { terminal: term.address, to: "menu" }]
-                : ["Send right-clicks to pane", "terminal.right_click", { terminal: term.address, to: "program" }],
+                ? [T("Use Herdr right-click menu", "Herdr 우클릭 메뉴 쓰기"), "terminal.right_click", { terminal: term.address, to: "menu" }]
+                : [T("Send right-clicks to pane", "우클릭을 프로그램에 보내기"), "terminal.right_click", { terminal: term.address, to: "program" }],
             ]
           : []),
-        ...(parent ? [[`Send back to ${parent.name || parent.address}`, "terminal.park", { terminal: term.address }]] : []),
-        ...(inTab ? [["Close pane", "pane.close", { pane: tg.pane }]] : []),
+        ...(parent ? [[T(`Send back to ${parent.name || parent.address}`, `${parent.name || parent.address}(으)로 돌려보내기`), "terminal.park", { terminal: term.address }]] : []),
+        ...(inTab ? [[T("Close pane", "칸 닫기"), "pane.close", { pane: tg.pane }]] : []),
       ];
     }
     case "tab":
       return [
-        ["Rename", "tab.rename", { id: tg.id }],
-        ["New tab", "tab.new", { space: tg.space }],
-        ["Close", "tab.close", { id: tg.id }],
+        [T("Rename", "이름 바꾸기"), "tab.rename", { id: tg.id }],
+        [T("New tab", "새 탭"), "tab.new", { space: tg.space }],
+        [T("Close", "닫기"), "tab.close", { id: tg.id }],
       ];
     case "space":
       return [
-        ["Rename", "space.rename", { id: tg.id }],
-        ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
-        ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
-        ["Close", "space.close", { id: tg.id }],
+        [T("Rename", "이름 바꾸기"), "space.rename", { id: tg.id }],
+        ...(git ? [[T("New worktree", "새 worktree"), "worktree", { space: tg.id, action: "new" }], [T("Open worktree", "worktree 열기"), "worktree", { space: tg.id, action: "open" }]] : []),
+        ...(git === "linked" ? [[T("Remove worktree", "worktree 삭제"), "worktree", { space: tg.id, action: "remove" }]] : []),
+        [T("Close", "닫기"), "space.close", { id: tg.id }],
       ];
     default:
       return [
-        ["New space", "space.new", {}],
-        ["Keybinds", "app.help", {}],
-        ["Theme: graphite", "app.theme", { name: "graphite" }],
-        ["Theme: ink", "app.theme", { name: "ink" }],
-        ["Theme: moss", "app.theme", { name: "moss" }],
-        ["Theme: atom one dark", "app.theme", { name: "atom-one-dark" }],
+        [T("New space", "새 스페이스"), "space.new", {}],
+        [T("Keybinds", "단축키"), "app.help", {}],
+        [T("Theme: graphite", "테마: graphite"), "app.theme", { name: "graphite" }],
+        [T("Theme: ink", "테마: ink"), "app.theme", { name: "ink" }],
+        [T("Theme: moss", "테마: moss"), "app.theme", { name: "moss" }],
+        [T("Theme: atom one dark", "테마: atom one dark"), "app.theme", { name: "atom-one-dark" }],
       ];
   }
 }
@@ -171,13 +173,13 @@ export default class Menu extends View {
     if (!it) return;
     closeOverlay(props()?.overlay);
     if (it[1] === "confirm.close") openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
-      props: { title: "Close window?", detail: `"${it[2].name}" will be terminated.`, command: { name: "pane.close", args: { pane: it[2].pane } } } });
+      props: { title: T("Close window?", "창을 닫으시겠습니까?"), detail: T(`"${it[2].name}" will be terminated.`, `"${it[2].name}" 작업이 종료됩니다.`), command: { name: "pane.close", args: { pane: it[2].pane } } } });
     else if (it[1] === "worktree") openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else if (it[1].endsWith(".rename")) {
       const kind = it[1].split(".")[0], cur = kind === "space" ? spaces().find(s => s.id === it[2].id)?.name ?? "" : "";
-      openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: `Rename ${kind}`, value: cur, command: { name: it[1], args: it[2] } } });
+      openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: T(`Rename ${kind}`, `${{ space: "스페이스", tab: "탭", pane: "창" }[kind] ?? kind} 이름 바꾸기`), value: cur, command: { name: it[1], args: it[2] } } });
     } else if (it[1] === "terminal.park") park(it[2].terminal);
-    else run(...capped(it[1], it[2], panes()));
+    else for (const c of guarded(...capped(it[1], it[2], panes()), spaces(), panes(), terminals())) run(...c);
   }
 
   render(cx) {
@@ -190,7 +192,7 @@ export default class Menu extends View {
       .min_h(0)
       .bg(t.popover)
       .border_1().border_color(t.border)
-      .text_size(12.8)
+      .text_size(12.5)
       .on_key_down((e, cx) => {
         if (e.key === "down") this.at = (this.at + 1) % list.length;
         else if (e.key === "up") this.at = (this.at + list.length - 1) % list.length;
@@ -202,12 +204,12 @@ export default class Menu extends View {
       .children(
         list.map((it, i) =>
           v_flex()
-            .when(i > 0 && (it[1].endsWith(".close") || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.child(div().mx(7).my(4).h(1).bg(t.border)))
             .child(h_flex()
+            .when(i > 0 && (it[1].endsWith(".close") || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.border_t(1).border_color(t.border))
             .id(`mi-${i}`)
             .h(24)
             .px(8)
-            .gap(9)
+            .gap(8)
             .items_center()
             .justify_between()
             .text_color(t.foreground)

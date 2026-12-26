@@ -1,12 +1,16 @@
 // Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
+import { T } from "./i18n.js";
 import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions, openOverlay } from "herdr";
 import { capped } from "./limit.js";
 
+// 에이전트 아이콘은 색 없이 한 가지 색으로 칠한다
+const mono = (path) => path.replace(/^.*\/(codex|kiro)\.svg$/, "mods/winterm-side/$1.svg");
+
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
-const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle" };
+const sections = { get blocked() { return T("Needs you", "확인 필요"); }, get done() { return T("Done", "완료"); }, get working() { return T("Working", "작업 중"); }, get idle() { return T("Idle", "대기"); } };
 export const groupedBySpace = () => shared("agents.sort") === "grouped";
 
 // Keep the same title rules as the shipped Agents list.
@@ -54,16 +58,14 @@ function age(ms) {
 
 function appIcon(program, size, t) {
   if (!program?.icon) return null;
-  return program.tint
-    ? svg(program.icon).size(size).flex_none().text_color(t.foreground)
-    : image(program.icon).size(size).flex_none();
+  return svg(mono(program.icon)).size(size + 1).flex_none().text_color(t.foreground);
 }
 
 function mark(t, status, compact = false) {
   if (status === "blocked") return h_flex().h(18).px(compact ? 4 : 6).flex_none().items_center().justify_center()
-    .bg(t.blocked + "26").text_color(t.blocked).text_size(10.5).font_semibold().child(compact ? "!" : "Needs you");
+    .bg("#d9820026").text_color("#d98200").text_size(10.5).font_semibold().child(compact ? "!" : T("Needs you", "확인 필요"));
   const slot = h_flex().w(14).flex_none().items_center().justify_center();
-  if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
+  if (status === "working") return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color("#d93025").spin(900));
   const dot = div().size(7).rounded_full();
   if (status === "idle") return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
   return status === "done" ? slot.child(dot.bg(t.done)) : slot;
@@ -219,28 +221,28 @@ export class AgentList {
         .text_size(11.5).text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
         .when(!forced, btn => btn.h(18).px(3).cursor_pointer()
           .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .on_click(toggle).tooltip(folded ? "Show helpers" : "Hide helpers"))
+          .on_click(toggle).tooltip(folded ? T("Show helpers", "하위 에이전트 펼치기") : T("Hide helpers", "하위 에이전트 접기")))
         .child(svg(`mods/winterm-agents/icons/chevron-${folded ? "right" : "down"}-11.svg`).size(11))
         .when(folded, btn => btn.child(String(members.length)))))
       .when(this.hovered === a.address, el => el.child(
         div().id(`hide-${a.address}`).p(2).flex_none().text_color(t.dim).cursor_pointer()
           .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .tooltip("Hide pane (keeps running)")
+          .tooltip(T("Hide pane (keeps running)", "창 숨기기 (계속 실행)"))
           .on_click((_e, cx) => { cx.stop_propagation(); run("terminal.park", { terminal: a.address }); })
           .child(svg("mods/winterm-agents/icons/minus-13.svg").size(13))))
       .when(this.hovered === a.address, el => el.child(
         div().id(`rename-${a.address}`).p(2).flex_none().text_color(t.dim).cursor_pointer()
           .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .tooltip("Rename agent")
+          .tooltip(T("Rename agent", "에이전트 이름 바꾸기"))
           .on_click((_e, cx) => {
             cx.stop_propagation();
-            openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: "Rename agent", value: a.pane_name ?? "", command: { name: "pane.rename", args: { pane: a.pane } } } });
+            openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: T("Rename agent", "에이전트 이름 바꾸기"), value: a.pane_name ?? "", command: { name: "pane.rename", args: { pane: a.pane } } } });
           })
           .child(svg("mods/winterm-agents/icons/square-pen-13.svg").size(13))))
       .when(this.hovered === a.address, el => el.child(
         div().id(`pin-${a.address}`).p(2).flex_none().text_color(t.dim).cursor_pointer()
           .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .tooltip(a.pinned ? "Unpin" : "Pin to the top")
+          .tooltip(a.pinned ? T("Unpin", "고정 해제") : T("Pin to the top", "맨 위에 고정"))
           .on_click((_e, cx) => {
             cx.stop_propagation();
             this.togglePin(a, cx);
@@ -314,7 +316,7 @@ export class AgentList {
 
     const titles = labelsFor(ordered.map(({ agent }) => agent));
     const shown = focused()?.agent;
-    const groups = pinned.length ? [{ id: "pinned", label: "Pinned", members: pinned }] : [];
+    const groups = pinned.length ? [{ id: "pinned", label: T("Pinned", "고정됨"), members: pinned }] : [];
     for (const item of rest) {
       const { agent, state } = item;
       const section = state ?? "idle";
@@ -374,9 +376,9 @@ export class AgentList {
     const hidden = all.filter(k => k.state === "live" && !k.parent && k.program?.agent && !shownNow.has(k.address));
     if (!hidden.length) return [];
     const header = h_flex().h(22).pl(26).pr(8).flex_none().items_center().gap(4).text_size(11).text_color(t.dim)
-      .child(div().font_semibold().child("HIDDEN")).child(div().child(String(hidden.length)));
+      .child(div().font_semibold().child(T("HIDDEN", "숨김"))).child(div().child(String(hidden.length)));
     return [header, ...hidden.map(k => h_flex().id(`hidden-${k.address}`).h(20).pl(26).pr(8).gap(4).flex_none().items_center()
-      .hover(s => s.bg(t.hover)).cursor_pointer().tooltip("Show again")
+      .hover(s => s.bg(t.hover)).cursor_pointer().tooltip(T("Show again", "다시 보기"))
       .on_click(() => run(...capped("terminal.keep", { terminal: k.address, place: "right" }, panes())))
       .when(Boolean(k.program?.icon), el => el.child(div().w(16).flex_none().child(appIcon(k.program, 15, t))))
       .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(k.name || k.program?.name || k.address)))];

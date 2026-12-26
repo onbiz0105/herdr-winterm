@@ -9,7 +9,6 @@
     "alt-w": "pane.close",
     "alt-q": "pane.close",
     "alt-z": "pane.zoom",
-    "alt-s": "layout.toggle:sidebar",
     "ctrl-=": "app.zoom_in",
     "ctrl-+": "app.zoom_in",
     "ctrl--": "app.zoom_out",
@@ -37,6 +36,8 @@
   "layout:winterm": {
     "alt-enter": "winterm-side.open",
     "alt-right": "winterm-side.next",
-    "alt-left": "winterm-side.prev"
+    "alt-left": "winterm-side.prev",
+    "alt-w": "winterm-side.close",
+    "alt-q": "winterm-side.close"
   }
 }

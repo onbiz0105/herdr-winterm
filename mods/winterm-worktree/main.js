@@ -2,6 +2,7 @@
 // Worktree dialog: { space, action: "new" | "open" | "remove" } or
 // { folder, machine } for a repo without a space; optional { branch, tab, argv }.
 
+import { T } from "./i18n.js";
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile } from "herdr";
@@ -107,7 +108,7 @@ async function submodules(top, on) {
   const unpushed = [];
   for (const m of mods) {
     const local = await git(gitDir.out, ["--git-dir", m.dir, "rev-list", "-n1", "--all", "--not", "--remotes", ...(m.pinned ? [m.pinned] : [])], on);
-    if (!local.ok) throw new Error(local.err || `Couldn't check submodule ${m.name}.`);
+    if (!local.ok) throw new Error(local.err || T(`Couldn't check submodule ${m.name}.`, `submodule ${m.name}을(를) 확인할 수 없습니다.`));
     if (local.out) unpushed.push(m.name);
   }
   return { mods, unpushed };
@@ -159,7 +160,7 @@ export default class Worktree extends View {
           let result;
           try { result = await exec("sh", ["-c", 'printf %s "$HOME"'], { on: this.on }); } catch {}
           if (!result || result.code !== 0 || !result.stdout.trim()) result = await exec("powershell.exe", ["-NoProfile", "-Command", "[Console]::Write($HOME)"], { on: this.on });
-          if (result.code !== 0 || !result.stdout.trim()) throw new Error("Could not find the remote home folder.");
+          if (result.code !== 0 || !result.stdout.trim()) throw new Error(T("Could not find the remote home folder.", "원격 홈 폴더를 찾을 수 없습니다."));
           this.userHome = result.stdout.trim().replace(/\\/g, "/");
         }
         if (!this.opening && props()?.action !== "remove") this.root = await root(this.userHome);
@@ -212,7 +213,7 @@ export default class Worktree extends View {
 
   async create() {
     const branch = this.text.trim();
-    if (!branch) return "Type a branch name.";
+    if (!branch) return T("Type a branch name.", "branch 이름을 입력하세요.");
     const path = `${this.root}/${this.repo.name}/${slug(branch)}`;
     const exists = (await git(this.repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], this.on)).ok;
     const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
@@ -248,13 +249,13 @@ export default class Worktree extends View {
     const changed = (status.out && !this.dirty) || unpushed.some((name) => !this.unpushed.includes(name));
     this.dirty ||= status.out !== "";
     this.unpushed = [...new Set([...this.unpushed, ...unpushed])];
-    if (changed) return "It changed since this opened. Enter again removes it anyway.";
+    if (changed) return T("It changed since this opened. Enter again removes it anyway.", "창을 연 후 내용이 변경되었습니다. 삭제하려면 Enter를 다시 누르세요.");
     const list = await git(this.repo.main, ["-c", "core.quotePath=false", "worktree", "list", "--porcelain"], this.on);
     if (!list.ok) return list.err || "git worktree list failed.";
     const checkout = list.out.split(/\n\n+/).map((record) => record.split("\n"))
       .find(([path]) => path === `worktree ${this.repo.top}`);
     const lock = checkout?.find((field) => field === "locked" || field.startsWith("locked "));
-    if (lock) return lock === "locked" ? "This worktree is locked." : `This worktree is locked: ${lock.slice(7)}`;
+    if (lock) return lock === "locked" ? T("This worktree is locked.", "잠긴 worktree입니다.") : T(`This worktree is locked: ${lock.slice(7)}`, `잠긴 worktree입니다: ${lock.slice(7)}`);
 
     if (s?.id) {
       const tabs = new Set(s.tabs.map((tab) => tab.id));
@@ -264,7 +265,7 @@ export default class Worktree extends View {
     // Closing the space queues the kills. Wait for its programs to stop writing.
     const deadline = Date.now() + 10_000;
     while (this.closingTerminals?.size && terminals().some((t) => t.state === "live" && this.closingTerminals.has(t.address))) {
-      if (Date.now() >= deadline) return "The space's terminals haven't stopped yet. Press Enter to check again.";
+      if (Date.now() >= deadline) return T("The space's terminals haven't stopped yet. Press Enter to check again.", "터미널이 아직 실행 중입니다. Enter를 눌러 다시 확인하세요.");
       await cx.sleep(50);
     }
     const force = this.dirty || mods.length > 0;
@@ -328,7 +329,7 @@ export default class Worktree extends View {
       .bg(t.popover)
       .border_1().border_color(t.border)
       .text_size(13)
-      .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(`Open worktree${r ? ` of ${r.name}` : ""}`)).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
+      .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(T(`Open worktree${r ? ` of ${r.name}` : ""}`, `worktree 열기${r ? ` — ${r.name}` : ""}`))).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
       .when(r === undefined || (r && this.list === undefined), (el) => el.child(div().text_color(t.muted).child("\u2026")))
       .when(r === null && !this.error, (el) => el.child(div().text_color(t.muted).child(`${this.folder ? tilde(this.folder, this.userHome ?? "") : "This folder"} is not in a git repository.`)))
       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
@@ -346,7 +347,7 @@ export default class Worktree extends View {
                   .size_full()
                   .overflow_y_scroll()
                   .children(rows.map(row))
-                  .when(rows.length === 0, (el) => el.child(div().p(10).text_color(t.dim).child("No matching worktrees."))),
+                  .when(rows.length === 0, (el) => el.child(div().p(10).text_color(t.dim).child(T("No matching worktrees.", "일치하는 worktree가 없습니다.")))),
               )
               .child(Scrollbar.vertical("wt-list").absolute().inset_0()),
           ),
@@ -360,7 +361,7 @@ export default class Worktree extends View {
     const remove = props()?.action === "remove";
     const s = this.space();
     const r = this.repo;
-    const title = remove ? `Remove worktree ${s?.name ?? ""}?` : `New worktree${r ? ` of ${r.name}` : ""}`;
+    const title = remove ? T(`Remove worktree ${s?.name ?? ""}?`, `worktree ${s?.name ?? ""} 삭제하시겠습니까?`) : T(`New worktree${r ? ` of ${r.name}` : ""}`, `새 worktree${r ? ` — ${r.name}` : ""}`);
     const detail =
       r === undefined
         ? "…"
@@ -368,8 +369,8 @@ export default class Worktree extends View {
           ? `${this.folder ? tilde(this.folder, this.userHome) : "This folder"} is not in a git repository.`
           : remove
             ? !r.linked
-              ? "This is the repository's main checkout, not a worktree."
-              : `Closes the space and deletes ${tilde(r.top, this.userHome)}. The branch stays.`
+              ? T("This is the repository's main checkout, not a worktree.", "worktree가 아닌 저장소의 main checkout입니다.")
+              : T(`Closes the space and deletes ${tilde(r.top, this.userHome)}. The branch stays.`, `스페이스를 닫고 ${tilde(r.top, this.userHome)}을(를) 삭제합니다. branch는 유지됩니다.`)
             : `A new space on a checkout in ${tilde(this.root, this.userHome)}/${r.name}/. A branch that exists is checked out; a new one starts from here.`;
     const blocked = !r || (remove && !r.linked);
     return v_flex()
@@ -384,8 +385,8 @@ export default class Worktree extends View {
       .text_size(13)
       .child(div().font_semibold().text_color(t.foreground).child(title))
       .when(r !== null || !this.error, (el) => el.child(div().text_color(t.muted).child(detail)))
-      .when(remove && this.dirty, (el) => el.child(div().text_color(t.blocked).child("It has uncommitted changes: they will be lost.")))
-      .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`)))
+      .when(remove && this.dirty, (el) => el.child(div().text_color(t.blocked).child(T("It has uncommitted changes: they will be lost.", "커밋하지 않은 변경 사항이 삭제됩니다."))))
+      .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(T(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`, `submodule ${this.unpushed.join(", ")}에 push하지 않은 커밋이 삭제됩니다.`))))
       .when(!remove && !blocked, (el) =>
         el.child(
           Input.new(this.input)

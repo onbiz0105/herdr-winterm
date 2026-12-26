@@ -7,6 +7,7 @@
 // (`mod.open machine-add`); the sidebars' Add machine and the welcome
 // open it.
 
+import { T } from "./i18n.js";
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { hc, exec, home, readTextFile, theme, props, closeOverlay } from "herdr";
@@ -130,7 +131,7 @@ export default class MachineAdd extends View {
       try {
         why = r.code === 0 ? null : (JSON.parse(r.stdout || r.stderr).error ?? { message: (r.stderr || r.stdout).trim() });
       } catch {
-        why = { message: (r.stderr || r.stdout || "it didn't answer").trim() };
+        why = { message: (r.stderr || r.stdout || T("it didn't answer", "응답 없음")).trim() };
       }
       if (!why) {
         delete this.state[target];
@@ -141,8 +142,8 @@ export default class MachineAdd extends View {
       } else if (["hc_missing", "incompatible", "login_needed", "auth_failed", "host_key"].includes(why.kind) || /password|passphrase|host key|permission denied|login/i.test(why.message ?? "")) {
         const quoted = shellArg(target);
         this.pending.add(target);
-        this.state[target] = `Couldn't add ${target} here: it needs you to answer something (a password, a new host key, or installing herdr-core there). Run \`hc machine add ${quoted}\` in a terminal. \`hc machine --help\` shows the options.`;
-      } else this.state[target] = why.message || "it didn't work";
+        this.state[target] = T(`Couldn't add ${target} here: it needs you to answer something (a password, a new host key, or installing herdr-core there). Run \`hc machine add ${quoted}\` in a terminal. \`hc machine --help\` shows the options.`, `${target}을(를) 추가하지 못했습니다. 비밀번호, host key 확인 또는 herdr-core 설치가 필요합니다. 터미널에서 \`hc machine add ${quoted}\` 를 실행하세요. \`hc machine --help\` 에서 옵션을 확인할 수 있습니다.`);
+      } else this.state[target] = why.message || T("it didn't work", "추가하지 못했습니다");
       await this.refresh();
       cx.notify();
     });
@@ -163,16 +164,16 @@ export default class MachineAdd extends View {
     const command = `sudo loginctl enable-linger -- ${shellArg(m.logout_linger_user ?? "<user>")}`;
     return v_flex().id(`ma-logout-${m.name}`).mx(10).mb(8).p(12).gap(8).rounded(0)
       .bg(t.blocked + "14").border_1().border_color(t.blocked + "40")
-      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`Agents on ${m.name} stop when you disconnect`))
+      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(T(`Agents on ${m.name} stop when you disconnect`, `연결을 끊으면 ${m.name}의 에이전트가 중지됩니다`)))
       .child(div().text_size(12.5).line_height("18px").text_color(t.muted)
-        .child("The server ends your programs when your last login closes, for example when your laptop sleeps."))
-      .child(div().text_size(12.5).text_color(t.muted).child(`Run this on ${m.name} once:`))
+        .child(T("The server ends your programs when your last login closes, for example when your laptop sleeps.", "마지막 로그인 세션이 종료되면(예: 노트북 절전) 서버가 프로그램을 종료합니다.")))
+      .child(div().text_size(12.5).text_color(t.muted).child(T(`Run this on ${m.name} once:`, `${m.name}에서 한 번만 실행하세요:`)))
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().min_w(0).text_size(12).text_color(t.foreground).child(command))
         .child(div().id(`ma-logout-copy-${m.name}`).px(10).py(4).rounded(0).bg(t.raised).text_color(t.foreground)
           .text_size(12).cursor_pointer().hover(s => s.bg(t.hover))
           .on_click((_e, cx) => { cx.write_to_clipboard(command); this.copiedCommand = command; cx.notify(); })
-          .child(this.copiedCommand === command ? "Copied" : "Copy")));
+          .child(this.copiedCommand === command ? T("Copied", "복사됨") : T("Copy", "복사"))));
   }
 
   macCard(t, target) {
@@ -186,13 +187,13 @@ export default class MachineAdd extends View {
       .bg(t.blocked + "14")
       .border_1()
       .border_color(t.blocked + "40")
-      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(`${mac.name} is a Mac: allow its folders once`))
+      .child(div().text_size(12.8).font_semibold().text_color(t.foreground).child(T(`${mac.name} is a Mac: allow its folders once`, `${mac.name}: Mac 폴더 접근 허용 필요`)))
       .child(
         div()
           .text_size(12.5)
           .line_height("18px")
           .text_color(t.muted)
-          .child("macOS asks on the Mac's own screen before an agent reads Desktop, Documents or Downloads, and waits until someone answers. Give herdr-core Full Disk Access there and it never asks again: in the list, press + and pick this file:"),
+          .child(T("macOS asks on the Mac's own screen before an agent reads Desktop, Documents or Downloads, and waits until someone answers. Give herdr-core Full Disk Access there and it never asks again: in the list, press + and pick this file:", "에이전트가 데스크탑, 문서, 다운로드 폴더에 접근하면 Mac 화면에 승인 요청이 표시됩니다. herdr-core에 전체 디스크 접근 권한을 허용하면 다시 표시되지 않습니다. 목록에서 +를 누르고 다음 파일을 선택하세요:")),
       )
       .child(div().px(8).py(4).rounded(0).bg(t.background).border_1().border_color(t.border).text_size(12).text_color(t.foreground).child(mac.core))
       .child(
@@ -218,9 +219,9 @@ export default class MachineAdd extends View {
                 this.opened[target] = true;
                 cx.notify();
               })
-              .child(`Open the setting on ${mac.name}`),
+              .child(T(`Open the setting on ${mac.name}`, `${mac.name}에서 설정 열기`)),
           )
-          .when(Boolean(this.opened[target]), (el) => el.child(div().text_size(12).text_color(t.dim).child("It's open on the Mac's screen."))),
+          .when(Boolean(this.opened[target]), (el) => el.child(div().text_size(12).text_color(t.dim).child(T("It's open on the Mac's screen.", "Mac 화면에서 설정이 열렸습니다.")))),
       );
   }
 
@@ -241,7 +242,7 @@ export default class MachineAdd extends View {
         .id(`ma-copy-${target}`).px(10).py(4).rounded(0).bg(t.raised).text_color(t.foreground)
         .text_size(12).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => { cx.write_to_clipboard(command); this.copiedCommand = command; cx.notify(); })
-        .child(this.copiedCommand === command ? "Copied" : "Copy"))));
+        .child(this.copiedCommand === command ? T("Copied", "복사됨") : T("Copy", "복사")))));
   }
 
   row(t, target, label, sub) {
@@ -249,9 +250,9 @@ export default class MachineAdd extends View {
     const done = this.isAdded(target);
     const machine = this.added.find(m => m.target === target || m.name === target || m.host === target);
     const right = done
-      ? h_flex().gap(5).items_center().text_size(12).text_color(t.ansi2).child(svg(I("circle-check")).size(13)).child("Added")
+      ? h_flex().gap(5).items_center().text_size(12).text_color(t.ansi2).child(svg(I("circle-check")).size(13)).child(T("Added", "추가됨"))
       : st === "adding"
-        ? h_flex().gap(6).items_center().text_size(12).text_color(t.muted).child(svg(I("spinner")).size(12).text_color(t.working).spin(900)).child("Connecting")
+        ? h_flex().gap(6).items_center().text_size(12).text_color(t.muted).child(svg(I("spinner")).size(12).text_color(t.working).spin(900)).child(T("Connecting", "연결 중"))
         : div()
               .id(`ma-add-${target}`)
               .px(10)
@@ -260,14 +261,14 @@ export default class MachineAdd extends View {
               .items_center()
               .rounded(0)
               .border_1()
-              .border_color(t.input)
+              .border_color(t.border)
               .bg(t.raised)
               .text_size(12)
               .font_medium()
               .cursor_pointer()
               .hover((s) => s.bg(t.hover))
               .on_click((_e, cx) => this.add(target, cx))
-              .child("Add");
+              .child(T("Add", "추가"));
     const idle = !done && !st;
     return v_flex()
       .flex_none()
@@ -294,42 +295,31 @@ export default class MachineAdd extends View {
   render() {
     const t = theme();
     const hosts = this.hosts ?? [];
-    return v_flex()
-      .id("machine-add")
-      .track_focus(this.handle)
-      .on_key_down((e, cx) => this.key(e, cx))
-      .w_full()
-      .min_h(0)
-      .p(18)
-      .bg(t.popover)
-      .border_1().border_color(t.border)
-      .text_color(t.foreground)
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child("Add a machine")).child(div().id("ma-esc").px(6).py(2).rounded(0).text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(() => this.close()).child("Esc")))
+    const head = (text) => div().px(2).pt(18).pb(8).text_size(13).font_semibold().text_color(t.foreground).child(text);
+    const card = (id, rows) => v_flex().id(id).max_h(240).min_h(0).overflow_y_scroll().border_1().border_color(t.border).bg(t.surface)
+      .children(rows.map((row, n) => (n ? row.border_t(1).border_color(t.border) : row)));
+    const free = hosts.filter(h => !this.isAdded(h.alias));
+    const titlebar = h_flex().w_full().h(32).flex_none().items_center().border_b_1().border_color(t.border).bg(t.surface)
+      .child(div().flex_1().min_w(0).px(12).truncate().text_size(12).text_color(t.foreground).child(T("Add a machine", "컴퓨터 추가")))
+      .child(div().id("ma-close").w(46).h_full().flex().items_center().justify_center().text_color(t.muted)
+        .hover(s => s.bg("#c42b1c").text_color("#ffffff")).cursor_pointer()
+        .on_click(() => this.close())
+        .child(svg("mods/winterm-pane/close.svg").size(14)));
+    const body = v_flex().w_full().min_h(0).px(20).pt(14).pb(20)
       .child(
         div()
           .pt(6)
           .text_size(12.8)
           .line_height("19px")
           .text_color(t.muted)
-          .child("A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps."),
+          .child(T("A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps.", "ssh로 원격 컴퓨터에 연결합니다. 로컬 PC가 절전 상태여도 원격 에이전트는 계속 실행됩니다.")),
       )
-      .child(div().pt(16).pb(6).text_size(11.5).font_medium().text_color(t.dim).child(hosts.length ? "From your ssh config" : "Your ssh config lists no hosts"))
-      .child(
-        v_flex()
-          .id("ma-hosts")
-          .max_h(280)
-          .min_h(0)
-          .flex_shrink(1)
-          .overflow_y_scroll()
-          .children(
-            this.hosts === null
-              ? [div().px(10).py(8).text_size(12.5).text_color(t.dim).child("Reading ~/.ssh/config…")]
-              : hosts.filter(h => !this.isAdded(h.alias)).map((h) => this.row(t, h.alias, h.alias, [h.user, h.hostname].filter(Boolean).join("@") || (h.aliases.length ? `also ${h.aliases.join(", ")}` : ""))),
-          ),
-      )
-      .when(this.added.length > 0, el => el.child(v_flex().id("ma-added").max_h(280).min_h(0).overflow_y_scroll()
-        .children(this.added.map(m => this.row(t, m.target, m.name, m.target)))))
-      .child(div().pt(14).pb(6).text_size(11.5).font_medium().text_color(t.dim).child("Or type how ssh reaches it"))
+      .child(head(hosts.length ? T("From your ssh config", "ssh config에 있는 목록") : T("Your ssh config lists no hosts", "ssh config에 등록된 호스트가 없습니다")))
+      .when(this.hosts === null || free.length > 0, el => el.child(card("ma-hosts", this.hosts === null
+        ? [div().px(10).py(10).text_size(12.5).text_color(t.dim).child(T("Reading ~/.ssh/config…", "~/.ssh/config 읽는 중…"))]
+        : free.map((h) => this.row(t, h.alias, h.alias, [h.user, h.hostname].filter(Boolean).join("@") || (h.aliases.length ? T(`also ${h.aliases.join(", ")}`, `다른 이름: ${h.aliases.join(", ")}`) : ""))))))
+      .when(this.added.length > 0, el => el.child(head(T("Added", "추가됨"))).child(card("ma-added", this.added.map(m => this.row(t, m.target, m.name, m.target)))))
+      .child(head(T("Or type how ssh reaches it", "또는 ssh 접속 방법을 직접 입력")))
       .child(
         h_flex()
           .gap(8)
@@ -355,16 +345,30 @@ export default class MachineAdd extends View {
               .flex()
               .items_center()
               .rounded(0)
-              .bg(t.solid)
-              .text_color(t.solid_foreground)
-              .text_size(12.5)
+              .border_1()
+              .border_color(t.border)
+              .bg(t.raised)
+              .text_color(t.foreground)
+              .hover((s) => s.bg(t.hover))
+              .text_size(13)
               .font_medium()
               .when(!this.typed.trim(), (el) => el.opacity(0.4))
               .cursor_pointer()
               .on_click((_e, cx) => this.add(this.typed, cx))
-              .child("Add"),
+              .child(T("Add", "추가")),
           ),
       )
       .when(Boolean(this.typed.trim() && this.state[this.typed.trim()]), (el) => el.child(div().pt(6).child(this.message(t, this.typed.trim()))));
+    return v_flex()
+      .id("machine-add")
+      .track_focus(this.handle)
+      .on_key_down((e, cx) => this.key(e, cx))
+      .w_full()
+      .min_h(0)
+      .bg(t.popover)
+      .border_1().border_color(t.border)
+      .text_color(t.foreground)
+      .child(titlebar)
+      .child(body);
   }
 }

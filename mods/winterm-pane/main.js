@@ -1,4 +1,5 @@
 // Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
+import { T } from "./i18n.js";
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex , HoverCard } from "gpui-base";
 import { panes, props, run, shared, setShared, theme, home, openOverlay } from "herdr";
@@ -7,9 +8,12 @@ import { park } from "./park.js";
 import { press, move, end } from "./drag.js";
 import { slotAt } from "./order.js";
 
+// 에이전트 아이콘은 색 없이 한 가지 색으로 칠한다
+const mono = (path) => path.replace(/^.*\/(codex|kiro)\.svg$/, "mods/winterm-side/$1.svg");
+
 function icon(p, size, color) {
   if (!p?.icon) return null;
-  return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
+  return svg(mono(p.icon)).size(size + 2).flex_none().text_color(color);
 }
 
 // 창 이름은 세션 제목. 앞의 상태 기호와 뒤의 "| codex"는 뗀다. 제목이 없으면 빈 값.
@@ -54,20 +58,6 @@ const tip = (t, id, text, trigger) => HoverCard.new(`tip-${id}`).open_delay(600)
 export default class Pane extends View {
   init() { this.hovered = false; }
 
-  button(t, id, icon, command, args) {
-    return div()
-      .id(id)
-      .p(3)
-      .rounded(4)
-      .text_color(t.dim)
-      .hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click((_e, cx) => {
-        cx.stop_propagation();
-        run(...capped(command, args, panes()));
-      })
-      .child(svg(`mods/winterm-pane/${icon}.svg`).size(14));
-  }
-
   caption(t, id, glyph, hint, action, danger) {
     return div().id(id).w(40).h_full().flex().items_center().justify_center().text_color(t.muted)
       .hover(s => s.bg(danger ? "#c42b1c" : t.hover).text_color(danger ? "#ffffff" : t.foreground)).cursor_pointer()
@@ -88,7 +78,7 @@ export default class Pane extends View {
     // A program that sets no title leaves the terminal's address ("t16"): that isn't a name.
     const title = p.title && p.title !== p.terminal && !/^t\d+$/.test(p.title) ? p.title : null;
     const name = p.name || (p.program?.agent && session(p.title)) || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "terminal";
-    const pic = icon(p.program, 14, p.focused ? t.foreground : t.dim);
+    const pic = icon(p.program, 14, t.foreground);
     const st = p.status;
     return h_flex()
       .id(`pane-head-${pane}`)
@@ -120,22 +110,23 @@ export default class Pane extends View {
       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(p.focused ? t.foreground : t.muted).child(name))
       .when(p.zoomed, el => el.child(h_flex().id(`ph-zoomed-${pane}`).flex_none().h(20).px(7).gap(5).items_center().rounded(6)
         .bg(t.accent + "24").text_size(11).font_medium().text_color(t.accent).cursor_pointer()
-        .hover(s => s.bg(t.accent + "38")).tooltip("Show all panes")
+        .hover(s => s.bg(t.accent + "38")).tooltip(T("Show all panes", "모든 창 보기"))
         .on_click((_e, cx) => { cx.stop_propagation(); run("pane.zoom", { pane }); })
         .child(svg("mods/winterm-pane/unzoom.svg").size(12))
-        .child(`Zoomed · ${all.filter(o => o.tab === p.tab).length} panes`)))
+        .child(T(`Zoomed · ${all.filter(o => o.tab === p.tab).length} panes`, `확대됨 · 창 ${all.filter(o => o.tab === p.tab).length}개`))))
       .child(div().flex_1().truncate().text_color(t.dim).child(p.branch ? `${folder(p.cwd)} · ${p.branch}` : folder(p.cwd)))
-      .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-      .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
+      .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color("#d93025").spin(900)))
+      .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg("#d9820026").text_size(10.5).font_semibold().text_color("#d98200").child(T("Needs you", "확인 필요"))))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
-      .when(this.hovered, el => el
-        .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
-        .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane })))
       // 윈도우 창 버튼: 최소화(숨기기) / 최대화 / 닫기(확인 후 종료). 항상 보인다.
       .child(h_flex().flex_none().mr(-14).h_full()
-        .when(Boolean(p.terminal), el => el.child(this.caption(t, `ph-min-${pane}`, "hide", "최소화 (작업은 계속)", () => park(p.terminal))))
-        .child(this.caption(t, `ph-max-${pane}`, p.zoomed ? "unzoom" : "zoom", p.zoomed ? "원래 크기" : "최대화", () => run("pane.zoom", { pane })))
-        .child(this.caption(t, `ph-x-${pane}`, "close", "닫기 (작업 종료)", () => openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
-          props: { title: "창을 닫을까요?", detail: `"${name}" 작업이 종료됩니다.`, command: { name: "pane.close", args: { pane } } } }), true)));
+        // 나누기 버튼은 마우스를 올렸을 때만, 창 버튼과 같은 모양으로
+        .when(this.hovered, el => el
+          .child(this.caption(t, `ph-r-${pane}`, "split-right", T("Split right", "오른쪽으로 나누기"), () => run(...capped("pane.split", { direction: "right", pane }, panes()))))
+          .child(this.caption(t, `ph-d-${pane}`, "split-down", T("Split down", "아래로 나누기"), () => run(...capped("pane.split", { direction: "down", pane }, panes())))))
+        .when(Boolean(p.terminal), el => el.child(this.caption(t, `ph-min-${pane}`, "hide", T("Minimize (keeps running)", "최소화 (작업은 계속)"), () => park(p.terminal))))
+        .child(this.caption(t, `ph-max-${pane}`, p.zoomed ? "unzoom" : "zoom", p.zoomed ? T("Restore", "원래 크기") : T("Maximize", "최대화"), () => run("pane.zoom", { pane })))
+        .child(this.caption(t, `ph-x-${pane}`, "close", T("Close (ends task)", "닫기 (작업 종료)"), () => openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
+          props: { title: T("Close window?", "창을 닫으시겠습니까?"), detail: `T("${name}" will be terminated., "${name}") 작업이 종료됩니다.`, command: { name: "pane.close", args: { pane } } } }), true)));
   }
 }

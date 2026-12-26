@@ -1,4 +1,5 @@
 // Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
+import { T } from "./i18n.js";
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { closeOverlay, exec, keys, machines, openOverlay, panes, props, run, setShared, shared, spaces, window } from "herdr";
@@ -97,15 +98,15 @@ export class SidebarMenu {
     }
     return [
       ...[...next].map(([name, space]) => ({
-        label: name ?? "This computer", icon: name ? "server" : "monitor", checked: name === active,
+        label: name ?? T("Local PC", "로컬 PC"), icon: name ? "server" : "monitor", checked: name === active,
         action: () => {
           close();
           if (space) run("space.select", { id: space.id });
           else run("space.new", { machine: name ?? "" });
         },
       })),
-      { label: "Add machine", icon: "plus", action: () => { close(); openOverlay({ mod: "winterm-machine-add", kind: "dialog", frame: "none", width: 560 }); } },
-      { label: "Manage machines", icon: "settings", action: () => { close(); openOverlay({ mod: "winterm-settings", kind: "dialog", frame: "none", width: 820, props: { section: "machines" } }); } },
+      { label: T("Add machine", "컴퓨터 추가"), icon: "plus", action: () => { close(); openOverlay({ mod: "winterm-machine-add", kind: "dialog", frame: "none", width: 560 }); } },
+      { label: T("Manage machines", "컴퓨터 관리"), icon: "settings", action: () => { close(); openOverlay({ mod: "winterm-settings", kind: "dialog", frame: "none", width: 820, props: { section: "machines" } }); } },
     ];
   }
 
@@ -123,21 +124,21 @@ export class SidebarMenu {
         props: { space: id, action } });
     } });
     return [
-      { ...command("Rename", "square-pen", "space.rename"), action: () => {
+      { ...command(T("Rename", "이름 바꾸기"), "square-pen", "space.rename"), action: () => {
         closeOverlay(props().overlay);
-        openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: "Rename space", value: spaces().find(s => s.id === id)?.name ?? "", command: { name: "space.rename", args: { id } } } });
+        openOverlay({ mod: "winterm-prompt", kind: "dialog", frame: "none", width: 380, props: { title: T("Rename space", "스페이스 이름 바꾸기"), value: spaces().find(s => s.id === id)?.name ?? "", command: { name: "space.rename", args: { id } } } });
       } },
-      ...(this.git ? [worktree("New worktree", "new"), worktree("Open worktree", "open")] : []),
-      ...(this.git === "linked" ? [worktree("Remove worktree", "remove")] : []),
-      { label: "Color", swatch: shared("space.colors")?.[id] ?? DEFAULT_COLOR, sub: true, action: () => this.openSub("color") },
-      { label: "Mark", shape: shared("space.markShape") === "square" ? 3 : 5, sub: true, action: () => this.openSub("shape") },
-      { ...command("Close", "x", "space.close"), separated: true },
+      ...(this.git ? [worktree(T("New worktree", "새 worktree"), "new"), worktree(T("Open worktree", "worktree 열기"), "open")] : []),
+      ...(this.git === "linked" ? [worktree(T("Remove worktree", "worktree 삭제"), "remove")] : []),
+      { label: T("Color", "색"), swatch: shared("space.colors")?.[id] ?? DEFAULT_COLOR, sub: true, action: () => this.openSub("color") },
+      { label: T("Mark", "표시"), shape: shared("space.markShape") === "square" ? 3 : 5, sub: true, action: () => this.openSub("shape") },
+      { ...command(T("Close", "닫기"), "x", "space.close"), separated: true },
     ];
   }
 
   sortItems() {
     const cur = shared("agents.sort") === "grouped" ? "grouped" : "priority";
-    return [["priority", "Priority", "clock"], ["grouped", "Grouped by space", "layers"]].map(([id, label, glyph]) => ({
+    return [["priority", T("Priority", "우선순위"), "clock"], ["grouped", T("Grouped by space", "스페이스별"), "layers"]].map(([id, label, glyph]) => ({
       label, icon: glyph, checked: cur === id,
       action: () => { setShared("agents.sort", id); closeOverlay(props().overlay); },
     }));
@@ -154,11 +155,12 @@ export class SidebarMenu {
     const done = () => { closeOverlay(this.options.parent); closeOverlay(props().overlay); };
     if (this.options.menu === "shape") {
       const cur = shared("space.markShape") === "square" ? "square" : "circle";
-      return [["circle", "Circle", 5], ["square", "Rounded square", 3]].map(([id, label, r]) => ({
+      return [["circle", T("Circle", "원"), 5], ["square", T("Rounded square", "둥근 사각형"), 3]].map(([id, label, r]) => ({
         label, shape: r, checked: cur === id, action: () => { setShared("space.markShape", id); done(); } }));
     }
     const id = this.options.space, sel = shared("space.colors")?.[id] ?? DEFAULT_COLOR;
-    return PALETTE.map(([token, name]) => ({ label: name, swatch: token, checked: token === sel, action: () => {
+    const ko = { Cyan: "청록", Yellow: "노랑", Blue: "파랑", Magenta: "자주", Green: "초록", Red: "빨강" };
+    return PALETTE.map(([token, name]) => ({ label: T(name, ko[name] ?? name), swatch: token, checked: token === sel, action: () => {
       if (spaces().some(s => s.id === id)) setShared("space.colors", { ...(shared("space.colors") ?? {}), [id]: token });
       done();
     } }));
@@ -174,7 +176,7 @@ export class SidebarMenu {
     const menu = this.options.menu === "space" ? this.spaceItems() : this.options.menu === "sort" ? this.sortItems()
       : this.options.menu === "color" || this.options.menu === "shape" ? this.subItems() : this.machines();
     const selected = shared("space.colors")?.[this.options.space] ?? DEFAULT_COLOR;
-    // 공간 메뉴(와 그 옆 색·모양 메뉴)는 공간 목록 줄 높이(30)에 맞춘다
+    // 스페이스 메뉴(와 그 옆 색·모양 메뉴)는 스페이스 목록 줄 높이(30)에 맞춘다
     const line = ["space", "color", "shape"].includes(this.options.menu) ? 30 : 24;
     return v_flex().id("sheet-side-menu").track_focus(this.focus).w_full().min_h(0).bg(t.popover).border_1().border_color(t.border).text_size(12.5)
       .when(Boolean(this.scroll) && menu.length > 9, el => el.h(300).overflow_y_scrollbar().mode("hover").track_scroll(this.scroll))

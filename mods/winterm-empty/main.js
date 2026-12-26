@@ -1,4 +1,5 @@
-// 창을 모두 숨긴 공간에 남는 빈 화면. 터미널이 돌아오면 스스로 닫힌다.
+// 창을 모두 숨긴 스페이스에 남는 빈 화면. 터미널이 돌아오면 스스로 닫힌다.
+import { T } from "./i18n.js";
 import { View, div } from "gpui-kit";
 import { panes, run, theme } from "herdr";
 
@@ -15,6 +16,6 @@ export default class Empty extends View {
     }
     const t = theme();
     return div().size_full().flex().items_center().justify_center().bg(t.background).text_size(13).text_color(t.muted)
-      .child("창을 모두 숨겼어요. 아래 상태표시줄에서 눌러 꺼내세요.");
+      .child(T("All windows are hidden. Click one in the status bar below to bring it back.", "모든 창이 숨겨져 있습니다. 상태표시줄에서 창을 선택하세요."));
   }
 }

@@ -3,12 +3,17 @@
 // frameless window: square, bottom right above the status bar, green when done, red when blocked.
 // shortcut: the login-copy button of the shipped toast is left out, add it if remote machines are used.
 
+import { cfg } from "./cfg.js";
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, openOverlay, closeOverlay, run, shared, setShared, agents, terminals, theme } from "herdr";
 
-const BG = { success: "#14461a", warning: "#5a1a15", error: "#5a1a15" };
-const BOX = 240, H = 44, BAR = 24, EDGE = 4;
+// 에이전트 아이콘은 색 없이 한 가지 색으로 칠한다
+const mono = (path) => path.replace(/^.*\/(codex|kiro)\.svg$/, "mods/winterm-side/$1.svg");
+
+const BOX = 280, CARD = 52, H = CARD + 4, BAR = 24, EDGE = 4, MAX = 4;
+const SLIDE = { get duration() { return cfg("anim") ? 220 : 0; }, easing: "ease-out" };
+const notes = () => (shared("wt.notes") ?? []).filter((n) => n.end > Date.now());
 
 // 창 제목에서 작업 이름만 (winterm-side 와 같은 규칙)
 const session = title => {
@@ -24,20 +29,22 @@ function agentOf(item) {
     icon: a.program?.icon ?? null, tint: Boolean(a.program?.tint), status: a.status };
 }
 
+// 알림은 창 하나(stack)에 모아 그린다. 새 알림이 끝자리로 들어오고 먼저 온 것은 밀려난다
 export default class Toast extends View {
   init(_props, cx) {
     const p = props() ?? {};
     if (p.probe) {
       // Never leave a window-sized probe in the way.
       cx.timer.after(1000, () => closeOverlay(p.overlay));
-    } else if (p.item) {
-      cx.timer.after(p.item.timeout, () => closeOverlay(p.overlay));
+    } else if (p.stack) {
+      this.entered = new Set();
+      cx.timer.every(30, (cx) => this.tick(cx));
     } else {
       // Herdr's own framed copy: swap it for a window-sized probe that learns where the bottom is.
       cx.spawn(async () => {
         closeOverlay(p.overlay);
         openOverlay({ mod: "winterm-toast", kind: "window", frame: "none", width: 0.999, height: 0.999, at: { x: 0, y: 0 },
-          props: { probe: { title: p.title ?? "", body: p.body ?? "", level: p.level, action: p.action, timeout: p.timeout ?? 8000 } } });
+          props: { probe: { title: p.title ?? "", body: p.body ?? "", level: p.level, action: p.action, timeout: cfg("toast") ?? p.timeout ?? 8000 } } });
       });
     }
   }
@@ -46,37 +53,75 @@ export default class Toast extends View {
     const p = props();
     if (this.placed) return;
     this.placed = true;
-    const item = { ...p.probe, who: agentOf(p.probe) ?? null };
+    const who = agentOf(p.probe) ?? null;
     closeOverlay(p.overlay);
-    // 먼저 뜬 알림을 가리지 않게 빈 층을 고른다. 층마다 끝나는 시각만 적어 둔다
-    const now = Date.now(), until = [...(shared("wt.slots") ?? [])];
-    const free = until.findIndex(end => end <= now), n = free < 0 ? until.length : free;
-    until[n] = now + item.timeout;
-    setShared("wt.slots", until);
-    openOverlay({ mod: "winterm-toast", kind: "window", frame: "none", width: BOX, height: H,
-      key: `wt-toast-${Object.values(item.action?.args ?? {})[0] ?? item.title}`,
-      at: { x: size.width - BOX - EDGE, y: size.height - BAR - H * (n + 1) }, props: { item } });
+    const seen = { ...(shared("wt.toasted") ?? {}) };
+    for (const k of Object.values(p.probe.action?.args ?? {})) seen[k] = Date.now();
+    setShared("wt.toasted", seen);
+    // 같은 에이전트의 알림은 새것으로 바꾼다
+    const key = String(Object.values(p.probe.action?.args ?? {})[0] ?? `${p.probe.title}-${Date.now()}`);
+    const note = { ...p.probe, who, key, id: `${Date.now()}-${key}`, end: Date.now() + p.probe.timeout };
+    setShared("wt.notes", [note, ...notes().filter((n) => n.key !== key)].slice(0, MAX));
+    const pos = cfg("pos"), top = pos[0] === "t", old = shared("wt.stackwin");
+    if (Date.now() - (shared("wt.stack") ?? 0) < 400) {
+      if (old?.pos === pos) return;
+      // 위치를 바꿨으면 떠 있는 창을 닫고 새 자리에 연다
+      if (old) closeOverlay(old.id);
+    }
+    setShared("wt.stack", Date.now());
+    const id = openOverlay({ mod: "winterm-toast", kind: "window", frame: "none", width: BOX, height: H * MAX,
+      at: { x: pos[1] === "l" ? EDGE : size.width - BOX - EDGE, y: top ? 32 + EDGE : size.height - BAR - H * MAX }, props: { stack: true, top } });
+    setShared("wt.stackwin", { id, pos });
   }
 
-  render(cx) {
+  tick(cx) {
+    const list = notes(), now = JSON.stringify(list.map((n) => n.id));
+    if (!list.length) { setShared("wt.stack", 0); return closeOverlay(props().overlay); }
+    if (Date.now() - (shared("wt.stack") ?? 0) > 100) setShared("wt.stack", Date.now());
+    // 새 알림은 바깥에서 한 번 그린 뒤 제자리로 옮겨야 미끄러져 들어온다
+    const fresh = list.filter((n) => !this.entered.has(n.id));
+    if (now !== this.drawn) { this.drawn = now; cx.notify(); }
+    else if (fresh.length) { for (const n of fresh) this.entered.add(n.id); cx.notify(); }
+  }
+
+  // 왼쪽 상태 색 줄 | 아이콘 | 이름 / 상태 · 자리
+  card(t, n) {
+    const who = n.who;
+    // Herdr 의 에이전트 알림에는 level 이 없어서 상태로 색을 정한다
+    const level = who?.status === "blocked" && n.level !== "success" ? "blocked" : n.level ?? { done: "success" }[who?.status];
+    const color = { success: t.done, error: t.blocked, blocked: "#d98200", warning: t.working }[level] ?? t.accent;
+    const [first, ...rest] = [n.title, n.body?.split("\n", 1)[0]].filter(Boolean);
+    // 에이전트가 없는 알림은 프로그램 안내라 Herdr 아이콘
+    const pic = !who ? image("frame/welcome/herdr.png").size(20).flex_none() : !who.icon ? svg("mods/winterm-side/icons/terminal-14.svg").size(20).flex_none().text_color(t.foreground)
+      : svg(mono(who.icon)).size(20).flex_none().text_color(t.foreground);
+    return h_flex().size_full().items_center().bg(t.popover).border_1().border_color(t.border).cursor_pointer()
+      .hover(s => s.bg(t.hover))
+      .child(div().w(4).h_full().flex_none().bg(color))
+      .child(div().px(10).flex_none().child(pic))
+      .child(v_flex().flex_1().min_w(0).pr(10).gap(3)
+        .child(div().truncate().line_height("16px").font_semibold().text_size(12.5).text_color(t.foreground).child(who?.name ?? first))
+        .child(h_flex().gap(5).items_center().text_size(11).line_height("14px")
+          .when(Boolean(who), el => el.child(div().flex_none().font_semibold().text_color(color).child(first ?? "")))
+          .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(rest.join(" · ")))));
+  }
+
+  render() {
     const t = theme(), p = props() ?? {};
     if (p.probe) return div().id("wt-probe").size_full().on_size_change(size => this.place(size));
-    const i = p.item;
-    if (!i) return div();
-    const who = i.who;
-    // Herdr 의 에이전트 알림에는 level 이 없어서 상태로 색을 정한다
-    const bg = BG[i.level] ?? BG[{ done: "success", blocked: "error" }[who?.status]] ?? t.popover;
-    const line = text => div().truncate().text_size(11).text_color(t.foreground).child(text);
-    const head = text => div().flex_1().min_w(0).truncate().font_semibold().text_size(12).text_color(t.foreground).child(text);
-    const pic = !who?.icon ? svg("mods/winterm-side/icons/terminal-14.svg").size(14).flex_none().text_color(t.foreground)
-      : who.tint ? svg(who.icon).size(14).flex_none().text_color(t.foreground) : image(who.icon).size(14).flex_none();
-    return v_flex().id("wt-toast").size_full().px(8).justify_center()
-      .bg(bg).border_1().border_color(t.border).cursor_pointer()
-      .hover(s => s.opacity(0.85))
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click(() => { if (i.action?.name) run(i.action.name, i.action.args ?? {}); closeOverlay(p.overlay); })
-      .child(h_flex().gap(6).items_center().when(Boolean(who), el => el.child(pic)).child(head(who?.name ?? i.title)))
-      .when(Boolean(who), el => el.child(line([i.title, i.body?.split("\n", 1)[0]].filter(Boolean).join(" · "))))
-      .when(!who && Boolean(i.body), el => el.child(line(i.body.split("\n", 1)[0])));
+    if (!p.stack) return div();
+    // 목록 앞이 새것. 위 위치면 위에서부터, 아래 위치면 아래에서부터 쌓는다
+    // 빈 곳을 눌러도 창이 끌려가지 않게 막는다
+    return div().id("wt-toasts").size_full().relative().overflow_hidden().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).children(notes().map((n, i) => {
+      const inside = this.entered.has(n.id);
+      const y = p.top ? (inside ? i * H : -H) : (inside ? (MAX - 1 - i) * H : MAX * H);
+      return div().id(`wt-note-${n.id}`).absolute().left(0).top(y).w(BOX).h(CARD).transition("top", SLIDE)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          if (n.action?.name) run(n.action.name, n.action.args ?? {});
+          setShared("wt.notes", notes().filter((x) => x.id !== n.id));
+          cx.notify();
+        })
+        .child(this.card(t, n));
+    }));
   }
 }

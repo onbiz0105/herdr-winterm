@@ -1,5 +1,6 @@
 // Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
 // A text prompt. Enter saves, Esc cancels.
+import { T } from "./i18n.js";
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { run, props, closeOverlay, theme } from "herdr";
@@ -41,11 +42,11 @@ export default class Prompt extends View {
       .w_full().min_h(0).p(18).bg(t.popover).border_1().border_color(t.border).text_color(t.foreground)
       .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child((p.title ?? "").replace(/^./, (c) => c.toUpperCase())))
         .child(div().text_size(11).text_color(t.dim).child("Esc")))
-      .child(label("Name"))
+      .child(label(T("Name", "이름")))
       .child(Input.new(this.input).h(36).px(10).rounded(0).border_1().border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_size(12.8).text_color(t.foreground))
       .when(Boolean(p.hint), el => el.child(div().pt(6).text_size(11.5).text_color(t.dim).child(p.hint)))
       .child(h_flex().pt(20).gap(8).justify_end()
-        .child(button("pm-cancel", "Cancel", false, () => closeOverlay(p.overlay)))
-        .child(button("pm-save", "Save", true, () => this.submit())));
+        .child(button("pm-cancel", T("Cancel", "취소"), false, () => closeOverlay(p.overlay)))
+        .child(button("pm-save", T("Save", "저장"), true, () => this.submit())));
   }
 }
