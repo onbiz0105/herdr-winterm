@@ -312,7 +312,7 @@ export default class MachineAdd extends View {
           .text_size(12.8)
           .line_height("19px")
           .text_color(t.muted)
-          .child(T("A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps.", "ssh로 원격 컴퓨터에 연결합니다. 로컬 PC가 절전 상태여도 원격 에이전트는 계속 실행됩니다.")),
+          .child(T("A VPS, a Mac mini, a box at home: Herdr reaches it over ssh, and agents there keep running while your laptop sleeps.", "ssh로 원격 컴퓨터에 연결합니다.\n로컬 PC가 절전 상태여도 원격 에이전트는 계속 실행됩니다.")),
       )
       .child(head(hosts.length ? T("From your ssh config", "ssh config에 있는 목록") : T("Your ssh config lists no hosts", "ssh config에 등록된 호스트가 없습니다")))
       .when(this.hosts === null || free.length > 0, el => el.child(card("ma-hosts", this.hosts === null

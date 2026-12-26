@@ -3,7 +3,7 @@
 // { folder, machine } for a repo without a space; optional { branch, tab, argv }.
 
 import { T } from "./i18n.js";
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile } from "herdr";
 
@@ -132,6 +132,13 @@ async function repoOf(folder, on) {
   return { top: top.out, main, name, linked: main !== top.out };
 }
 
+// 설정 창과 같은 제목줄
+const bar = (t, title, close) => h_flex().w_full().h(32).flex_none().items_center().border_b_1().border_color(t.border).bg(t.surface)
+  .child(div().flex_1().min_w(0).px(12).truncate().text_size(12).text_color(t.foreground).child(title))
+  .child(div().id("dlg-close").w(46).h_full().flex().items_center().justify_center().text_color(t.muted)
+    .hover(s => s.bg("#c42b1c").text_color("#ffffff")).cursor_pointer().on_click(close)
+    .child(svg("mods/winterm-pane/close.svg").size(14)));
+
 export default class Worktree extends View {
   init(_props, cx) {
     this.on = this.space()?.machine;
@@ -213,7 +220,7 @@ export default class Worktree extends View {
 
   async create() {
     const branch = this.text.trim();
-    if (!branch) return T("Type a branch name.", "branch 이름을 입력하세요.");
+    if (!branch) return T("Type a branch name.", "브랜치 이름을 입력하세요.");
     const path = `${this.root}/${this.repo.name}/${slug(branch)}`;
     const exists = (await git(this.repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], this.on)).ok;
     const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
@@ -312,26 +319,25 @@ export default class Worktree extends View {
             .gap(8)
             .items_center()
             .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(c.branch ?? "detached"))
-            .when(c.main, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child("main checkout")))
-            .when(Boolean(there), (el) => el.child(div().flex_none().text_size(11).text_color(t.accent).child("open")))
+            .when(c.main, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(T("main checkout", "기본 폴더"))))
+            .when(Boolean(there), (el) => el.child(div().flex_none().text_size(11).text_color(t.accent).child(T("open", "열림"))))
             .when(!there && c.at > 0, (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(ago(c.at)))),
         )
         .child(div().truncate().text_size(11.5).text_color(t.dim).child(tilde(c.path, this.userHome ?? "")));
     };
-    const count = rows.length === all.length ? `${all.length} checkouts` : `${rows.length}/${all.length} checkouts`;
+    const count = rows.length === all.length ? T(`${all.length} checkouts`, `${all.length}개`) : T(`${rows.length}/${all.length} checkouts`, `${rows.length}/${all.length}개`);
     return v_flex()
       .id("worktree")
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
       .size_full()
-      .p(16)
-      .gap(10)
       .bg(t.popover)
       .border_1().border_color(t.border)
       .text_size(13)
-      .child(h_flex().child(div().flex_1().font_semibold().text_color(t.foreground).child(T(`Open worktree${r ? ` of ${r.name}` : ""}`, `worktree 열기${r ? ` — ${r.name}` : ""}`))).child(div().text_size(11).text_color(t.dim).child(r ? count : "")))
+      .child(bar(t, T(`Open worktree${r ? ` of ${r.name}` : ""}`, `worktree 열기${r ? ` — ${r.name}` : ""}`), () => this.close()))
+      .child(v_flex().flex_1().min_h(0).p(16).gap(10)
       .when(r === undefined || (r && this.list === undefined), (el) => el.child(div().text_color(t.muted).child("\u2026")))
-      .when(r === null && !this.error, (el) => el.child(div().text_color(t.muted).child(`${this.folder ? tilde(this.folder, this.userHome ?? "") : "This folder"} is not in a git repository.`)))
+      .when(r === null && !this.error, (el) => el.child(div().text_color(t.muted).child(T(`${this.folder ? tilde(this.folder, this.userHome ?? "") : "This folder"} is not in a git repository.`, `${this.folder ? tilde(this.folder, this.userHome ?? "") : "이 폴더"}: git 저장소가 아닙니다.`))))
       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
       .when(Boolean(r && this.list), (el) =>
         el
@@ -352,7 +358,7 @@ export default class Worktree extends View {
               .child(Scrollbar.vertical("wt-list").absolute().inset_0()),
           ),
       )
-      .child(h_flex().justify_end().text_size(11).text_color(t.dim).child("\u2191\u2193 choose \u00b7 \u21b5 open \u00b7 esc close"));
+      .child(h_flex().justify_end().text_size(11).text_color(t.dim).child(r ? count : "")));
   }
 
   render(cx) {
@@ -366,27 +372,26 @@ export default class Worktree extends View {
       r === undefined
         ? "…"
         : r === null
-          ? `${this.folder ? tilde(this.folder, this.userHome) : "This folder"} is not in a git repository.`
+          ? T(`${this.folder ? tilde(this.folder, this.userHome) : "This folder"} is not in a git repository.`, `${this.folder ? tilde(this.folder, this.userHome) : "이 폴더"}: git 저장소가 아닙니다.`)
           : remove
             ? !r.linked
-              ? T("This is the repository's main checkout, not a worktree.", "worktree가 아닌 저장소의 main checkout입니다.")
-              : T(`Closes the space and deletes ${tilde(r.top, this.userHome)}. The branch stays.`, `스페이스를 닫고 ${tilde(r.top, this.userHome)}을(를) 삭제합니다. branch는 유지됩니다.`)
-            : `A new space on a checkout in ${tilde(this.root, this.userHome)}/${r.name}/. A branch that exists is checked out; a new one starts from here.`;
+              ? T("This is the repository's main checkout, not a worktree.", "worktree가 아닌 저장소의 기본 작업 폴더입니다.")
+              : T(`Closes the space and deletes ${tilde(r.top, this.userHome)}. The branch stays.`, `스페이스를 닫고 ${tilde(r.top, this.userHome)}을(를) 삭제합니다. 브랜치는 남습니다.`)
+            : T(`A new space on a checkout in ${tilde(this.root, this.userHome)}/${r.name}/. A branch that exists is checked out; a new one starts from here.`, `${tilde(this.root, this.userHome)}/${r.name}/ 에 새 스페이스를 만듭니다. 있는 브랜치는 그대로 열고, 없으면 지금 위치에서 새로 만듭니다.`);
     const blocked = !r || (remove && !r.linked);
     return v_flex()
       .id("worktree")
       .track_focus(this.handle)
       .on_key_down((e, cx) => this.key(e, cx))
       .size_full()
-      .p(16)
-      .gap(10)
       .bg(t.popover)
       .border_1().border_color(t.border)
       .text_size(13)
-      .child(div().font_semibold().text_color(t.foreground).child(title))
+      .child(bar(t, title, () => this.close()))
+      .child(v_flex().flex_1().min_h(0).p(16).gap(10)
       .when(r !== null || !this.error, (el) => el.child(div().text_color(t.muted).child(detail)))
       .when(remove && this.dirty, (el) => el.child(div().text_color(t.blocked).child(T("It has uncommitted changes: they will be lost.", "커밋하지 않은 변경 사항이 삭제됩니다."))))
-      .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(T(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`, `submodule ${this.unpushed.join(", ")}에 push하지 않은 커밋이 삭제됩니다.`))))
+      .when(remove && this.unpushed.length > 0, (el) => el.child(div().text_color(t.blocked).child(T(`Submodule ${this.unpushed.join(", ")} has commits that aren't pushed anywhere: they will be lost.`, `submodule ${this.unpushed.join(", ")}의 push하지 않은 커밋이 삭제됩니다.`))))
       .when(!remove && !blocked, (el) =>
         el.child(
           Input.new(this.input)
@@ -403,13 +408,12 @@ export default class Worktree extends View {
       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
       .child(div().flex_1())
       .child(
-        h_flex()
-          .justify_end()
-          .text_size(11)
-          .text_color(t.dim)
-          .gap(6)
-          .when(this.busy, (el) => el.child(div().frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90)))
-          .child(this.busy ? "working…" : blocked ? "esc close" : remove ? "↵ remove · esc cancel" : "↵ create · esc cancel"),
-      );
+        h_flex().justify_end().items_center().gap(8).text_size(12)
+          .when(this.busy, (el) => el.child(div().text_color(t.dim).frames(["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"], 90)))
+          .child(h_flex().id("wt-no").h(32).px(14).items_center().border_1().border_color(t.input).bg(t.raised).text_color(t.foreground).cursor_pointer().hover((s) => s.opacity(0.88))
+            .on_click(() => this.close()).child(T("Cancel", "취소")))
+          .when(!blocked && !this.busy, (el) => el.child(h_flex().id("wt-yes").h(32).px(14).items_center().bg(t.solid).text_color(t.solid_foreground).cursor_pointer().hover((s) => s.opacity(0.88))
+            .on_click((_e, cx) => this.go(cx)).child(remove ? T("Delete", "삭제") : T("Create", "만들기")))),
+      ));
   }
 }

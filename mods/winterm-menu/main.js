@@ -173,7 +173,7 @@ export default class Menu extends View {
     if (!it) return;
     closeOverlay(props()?.overlay);
     if (it[1] === "confirm.close") openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
-      props: { title: T("Close window?", "창을 닫으시겠습니까?"), detail: T(`"${it[2].name}" will be terminated.`, `"${it[2].name}" 작업이 종료됩니다.`), command: { name: "pane.close", args: { pane: it[2].pane } } } });
+      props: { title: T("Close window?", "창을 닫으시겠습니까?"), detail: T(`"${it[2].name}"\nwill be terminated.`, `"${it[2].name}"\n작업이 종료됩니다.`), command: { name: "pane.close", args: { pane: it[2].pane } } } });
     else if (it[1] === "worktree") openOverlay({ mod: "winterm-worktree", kind: "dialog", frame: "none", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else if (it[1].endsWith(".rename")) {
       const kind = it[1].split(".")[0], cur = kind === "space" ? spaces().find(s => s.id === it[2].id)?.name ?? "" : "";

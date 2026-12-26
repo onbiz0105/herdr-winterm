@@ -5,10 +5,17 @@
 
 import { cfg } from "./cfg.js";
 import { T } from "./i18n.js";
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, terminals } from "herdr";
 import { guarded } from "./keep.js";
+
+// 설정 창과 같은 제목줄
+const bar = (t, title, close) => h_flex().w_full().h(32).flex_none().items_center().border_b_1().border_color(t.border).bg(t.surface)
+  .child(div().flex_1().min_w(0).px(12).truncate().text_size(12).text_color(t.foreground).child(title))
+  .child(div().id("dlg-close").w(46).h_full().flex().items_center().justify_center().text_color(t.muted)
+    .hover(s => s.bg("#c42b1c").text_color("#ffffff")).cursor_pointer().on_click(close)
+    .child(svg("mods/winterm-pane/close.svg").size(14)));
 
 export default class Confirm extends View {
   init(_props, cx) {
@@ -39,12 +46,11 @@ export default class Confirm extends View {
       })
       .size_full()
       .min_h(0)
-      .p(18)
-      .gap(12)
       .bg(t.popover)
       .border_1().border_color(t.border)
       .text_size(13)
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(p.title ?? T("Are you sure?", "계속하시겠습니까?"))))
+      .child(bar(t, p.title ?? T("Are you sure?", "계속하시겠습니까?"), () => closeOverlay(props().overlay)))
+      .child(v_flex().flex_1().min_h(0).p(18).gap(16)
       .child(div().flex_1().min_h(0).overflow_y_scrollbar().text_color(t.muted).child(p.detail ?? ""))
       .child(
         h_flex()
@@ -53,6 +59,6 @@ export default class Confirm extends View {
           .text_size(12)
           .child(button("no", T("Cancel", "취소"), t.raised, t.foreground, () => closeOverlay(props().overlay)))
           .child(button("yes", T("Confirm", "확인"), t.solid, t.solid_foreground, () => this.yes())),
-      );
+      ));
   }
 }

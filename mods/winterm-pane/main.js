@@ -127,6 +127,6 @@ export default class Pane extends View {
         .when(Boolean(p.terminal), el => el.child(this.caption(t, `ph-min-${pane}`, "hide", T("Minimize (keeps running)", "최소화 (작업은 계속)"), () => park(p.terminal))))
         .child(this.caption(t, `ph-max-${pane}`, p.zoomed ? "unzoom" : "zoom", p.zoomed ? T("Restore", "원래 크기") : T("Maximize", "최대화"), () => run("pane.zoom", { pane })))
         .child(this.caption(t, `ph-x-${pane}`, "close", T("Close (ends task)", "닫기 (작업 종료)"), () => openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
-          props: { title: T("Close window?", "창을 닫으시겠습니까?"), detail: `T("${name}" will be terminated., "${name}") 작업이 종료됩니다.`, command: { name: "pane.close", args: { pane } } } }), true)));
+          props: { title: T("Close window?", "창을 닫으시겠습니까?"), detail: T(`"${name}"\nwill be terminated.`, `"${name}"\n작업이 종료됩니다.`), command: { name: "pane.close", args: { pane } } } }), true)));
   }
 }

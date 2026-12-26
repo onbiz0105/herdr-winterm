@@ -62,7 +62,7 @@ A set of layouts, themes and mods for the [Herdr](https://github.com/herdrdev/he
 #### Install
 
 1. Download this repository and unzip it (`Code` → `Download ZIP`).
-2. Double-click `install.bat`. The installer messages are in Korean.
+2. Double-click `install.bat`.
 3. In Herdr settings, choose the layout `Windows Terminal` (on the **Look** page).
 
 > **Warning:** the installer replaces `keys.json` (your shortcuts). The original is kept as `keys.json.bak-<date>`.
@@ -87,7 +87,7 @@ A set of layouts, themes and mods for the [Herdr](https://github.com/herdrdev/he
 | `keys.json` | Shortcuts |
 | `install.bat`, `install.ps1` | Installer |
 
-For details, troubleshooting and how to undo the install, download `manual.html` and open it in a browser (Korean).
+For details, troubleshooting and how to undo the install, download `manual.html` and open it in a browser.
 
 #### License
 

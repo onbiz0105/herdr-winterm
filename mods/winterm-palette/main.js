@@ -327,6 +327,8 @@ export default class Palette extends View {
       } });
     } else {
       // 앱 기본 설정창은 영어라서 한글로 바꾼 창을 연다
+      const own = { "app.feedback": { mod: "winterm-feedback", width: 520 }, "app.whats_new": { mod: "winterm-whatsnew", width: 560, height: 520 } }[e.name];
+      if (own) { openOverlay({ kind: "dialog", frame: "none", ...own, props: e.args }); return; }
       if (e.name === "app.settings") { openOverlay({ mod: "winterm-settings", kind: "dialog", frame: "none", width: 920 }); return; }
       const call = capped(e.name, e.name === "layout.clone" && !e.args.name ? { name: shared("layout") ?? "main" } : e.args, panes());
       for (const c of guarded(...call, spaces(), panes(), terminals())) run(...c);

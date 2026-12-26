@@ -310,8 +310,7 @@ export default class Settings extends View {
 
   // 각진 스위치: 켜짐은 초록 바탕에 흰 손잡이(오른쪽), 꺼짐은 테두리만 있는 바탕에 회색 손잡이(왼쪽).
   toggle(t, id, on, onClick) {
-    // 밝은 테마에선 형광 초록 대신 강조색
-    const onColor = /^#[c-f]/i.test(t.background ?? "") ? t.accent : t.done;
+    const onColor = t.accent;
     return div()
       .id(id)
       .w(40)
