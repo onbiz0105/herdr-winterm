@@ -167,7 +167,7 @@ export default class WintermSide extends View {
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(6).rounded(3).bg(c.status === "blocked" ? "#d98200" : t[c.status])))
         .child(div().id(`wt-tab-x-${c.id}`).flex_none().p(3).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
           .tooltip(T("Close tab", "탭 닫기")).on_mouse_down("left", stop)
-          .on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); })
+          .on_click((_e, cx) => { cx.stop_propagation(); for (const x of guarded("tab.close", { id: c.id }, spaces(), panes(), terminals())) run(...x); })
           .child(svg("mods/winterm-pane/close.svg").size(12)));
     });
     return v_flex().size_full().min_h(0)
@@ -543,7 +543,7 @@ export default class WintermSide extends View {
           .when(this.hoverTab !== c.id, el => el.invisible()).ml_auto()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "winterm-confirm", kind: "dialog", frame: "none", width: 380,
-            props: { title: T("Close tab?", "탭을 닫으시겠습니까?"), detail: T("All windows and tasks in this tab will end.", "이 탭의 창과 작업이 모두 종료됩니다."), command: { name: "tab.close", args: { id: c.id } } } }); })
+            props: { title: T("Close tab?", "탭을 닫으시겠습니까?"), detail: T("All windows and tasks in this tab will end.", "이 탭의 창과 작업이 모두 종료됩니다."), command: { name: "tab.close", args: { id: c.id, confirmed: true } } } }); })
           .child(icon("x", 12))).w_full()))))
       .child(item("wt-st-tab-add", icon("plus", 14), null, false, null, () => run("tab.new", { space: cur?.id })));
   }

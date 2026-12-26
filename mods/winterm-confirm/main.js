@@ -20,7 +20,7 @@ export default class Confirm extends View {
   yes() {
     const p = props();
     closeOverlay(p.overlay);
-    for (const c of guarded(p.command.name, p.command.args ?? {}, spaces(), panes(), terminals())) run(...c);
+    for (const c of guarded(p.command.name, p.command.name.endsWith(".close") ? { ...p.command.args, confirmed: true } : p.command.args ?? {}, spaces(), panes(), terminals())) run(...c);
   }
 
   render(cx) {
@@ -44,7 +44,7 @@ export default class Confirm extends View {
       .bg(t.popover)
       .border_1().border_color(t.border)
       .text_size(13)
-      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(p.title ?? T("Are you sure?", "계속하시겠습니까?"))).child(div().text_size(11).text_color(t.dim).child("Esc")))
+      .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().text_color(t.foreground).child(p.title ?? T("Are you sure?", "계속하시겠습니까?"))))
       .child(div().flex_1().min_h(0).overflow_y_scrollbar().text_color(t.muted).child(p.detail ?? ""))
       .child(
         h_flex()

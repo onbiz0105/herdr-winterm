@@ -1,4 +1,5 @@
 // Modified from Herdr (https://github.com/herdrdev/herdr-app), Apache-2.0. Changed for herdr-winterm.
+import { guarded } from "./keep.js";
 import { T } from "./i18n.js";
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
@@ -132,7 +133,10 @@ export class SidebarMenu {
       ...(this.git === "linked" ? [worktree(T("Remove worktree", "worktree 삭제"), "remove")] : []),
       { label: T("Color", "색"), swatch: shared("space.colors")?.[id] ?? DEFAULT_COLOR, sub: true, action: () => this.openSub("color") },
       { label: T("Mark", "표시"), shape: shared("space.markShape") === "square" ? 3 : 5, sub: true, action: () => this.openSub("shape") },
-      { ...command(T("Close", "닫기"), "x", "space.close"), separated: true },
+      { ...command(T("Close", "닫기"), "x", "space.close"), separated: true, action: () => {
+        closeOverlay(props().overlay);
+        guarded("space.close", { id }, spaces(), [], []);
+      } },
     ];
   }
 
