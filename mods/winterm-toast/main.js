@@ -4,7 +4,7 @@
 // shortcut: the login-copy button of the shipped toast is left out, add it if remote machines are used.
 
 import { cfg } from "./cfg.js";
-import { View, div, svg, image } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, openOverlay, closeOverlay, run, shared, setShared, agents, terminals, theme } from "herdr";
 
@@ -92,12 +92,12 @@ export default class Toast extends View {
     const color = { success: t.done, error: t.blocked, blocked: "#d98200", warning: t.working }[level] ?? t.accent;
     const [first, ...rest] = [n.title, n.body?.split("\n", 1)[0]].filter(Boolean);
     // 에이전트가 없는 알림은 프로그램 안내라 Herdr 아이콘
-    const pic = !who ? image("frame/welcome/herdr.png").size(20).flex_none() : !who.icon ? svg("mods/winterm-side/icons/terminal-14.svg").size(20).flex_none().text_color(t.foreground)
+    const pic = !who ? svg("mods/winterm-toast/herdr.svg").size(20).flex_none().text_color(t.foreground) : !who.icon ? svg("mods/winterm-side/icons/terminal-14.svg").size(20).flex_none().text_color(t.foreground)
       : svg(mono(who.icon)).size(20).flex_none().text_color(t.foreground);
     return h_flex().size_full().items_center().bg(t.popover).border_1().border_color(t.border).cursor_pointer()
       .hover(s => s.bg(t.hover))
       .child(div().w(4).h_full().flex_none().bg(color))
-      .child(div().px(10).flex_none().child(pic))
+      .child(div().w(44).flex_none().flex().justify_center().child(pic))
       .child(v_flex().flex_1().min_w(0).pr(10).gap(3)
         .child(div().truncate().line_height("16px").font_semibold().text_size(12.5).text_color(t.foreground).child(who?.name ?? first))
         .child(h_flex().gap(5).items_center().text_size(11).line_height("14px")

@@ -23,3 +23,5 @@
 - `mods/winterm-whatsnew/main.js`
 - `mods/winterm-worktree/main.js`
 - `layouts/winterm.json`
+
+`mods/winterm-toast/herdr.svg`는 Herdr 로고의 모양을 따서 만든 흑백 아이콘입니다.
