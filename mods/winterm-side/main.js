@@ -2,7 +2,7 @@ import { cfg } from "./cfg.js";
 import { T, lang } from "./i18n.js";
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex , HoverCard } from "gpui-base";
-import { agents, terminals, closeOverlay, layout, machines, openOverlay, panes, props, run, notify, shared, setShared, spaces, theme, window, nextCommand, layoutOptions, appHome, readTextFile, writeTextFile, playSound, settings } from "herdr";
+import { agents, terminals, closeOverlay, layout, machines, openOverlay, panes, props, run, notify, shared, setShared, spaces, theme, window, nextCommand, layoutOptions, appHome, hc, readTextFile, writeTextFile, playSound, settings } from "herdr";
 import { capped } from "./limit.js";
 import { park } from "./park.js";
 import { nextSpot } from "./next.js";
@@ -14,6 +14,7 @@ import { arrange, moveTo } from "./arrange.js";
 import { guarded } from "./keep.js";
 import { subsByParent } from "./subs.js";
 import { family } from "./family.js";
+import { openKids, tidyJob } from "./onesub.js";
 import { settled } from "./settled.js";
 import { balance } from "./half.js";
 import { turns } from "./missed.js";
@@ -72,7 +73,7 @@ export default class WintermSide extends View {
       if (mm !== this.mm_open || sm !== this.sm_open || cm !== this.cm_open || cards !== this.cards_open || now !== this.lang) { this.lang = now; this.mm_open = mm; this.sm_open = sm; this.cm_open = cm; this.cards_open = cards; cx.notify(); }
     });
     if (this.part === "status") { this.turns = new Map(); cx.timer.every(300, (cx) => this.alarm(cx)); }
-    if (this.part === "status") cx.timer.every(100, () => { this.spill(); this.focus_near(); if (this.waiting) cx.notify(); });
+    if (this.part === "status") cx.timer.every(100, () => { this.spill(); this.focus_near(); this.tidy(); this.new_sub(); if (this.waiting) cx.notify(); });
     // 창 여는 단축키(keys.json 의 winterm-side.open)도 버튼과 같은 순서를 따른다. 하단바 한 곳만 받는다
     if (this.part === "status") cx.spawn(async () => {
       for (;;) {
@@ -215,13 +216,41 @@ export default class WintermSide extends View {
         () => openOverlay({ mod: "winterm-settings", kind: "dialog", frame: "none", width: 920 })).tooltip(T("Settings", "설정")));
   }
 
+  // 우클릭 메뉴의 "하위 열기": hc 로 띄우고, 목록에 잡히면 하위 카드를 누른 것처럼 연다
+  new_sub() {
+    const ask = shared("wt.newsub"), next = this.opening;
+    // 저장돼 남은 옛 부탁은 다시 실행하지 않는다
+    if (ask && ask.at !== this.asked && Date.now() - ask.at < 2000) { this.asked = ask.at; this.spawn_sub(ask); }
+    if (!next) return;
+    if (terminals().some(k => k.address === next.terminal)) { this.opening = null; this.toggle_helper(next.terminal, next.parent); }
+    else if (Date.now() > next.until) this.opening = null;
+  }
+  async spawn_sub({ parent, argv }) {
+    const main = terminals().find(k => k.address === parent);
+    if (!main) return;
+    const cut = parent.indexOf("/"), on = cut < 0 ? null : parent.slice(0, cut);
+    const fail = why => notify({ title: T("Could not open the helper", "하위를 열지 못했습니다"), body: why, level: "error" });
+    try {
+      // --no-notify: 메인 에이전트 입력창에 알림 글이 끼어들지 않게
+      const r = await hc(["run", "--json", "--bg", "--no-notify", "--parent", parent.slice(cut + 1), ...(on ? ["--on", on] : []), ...(main.cwd ? ["--cwd", main.cwd] : []), ...(argv ?? [])]);
+      if (r.code !== 0) return fail(r.stderr.trim());
+      const { address } = JSON.parse(r.stdout);
+      this.opening = { terminal: on && !address.includes("/") ? `${on}/${address}` : address, parent, until: Date.now() + 5000 };
+    } catch (e) { fail(String(e)); }
+  }
+
+  restore(terminal) {
+    const parent = [...subsByParent(terminals())].find(([, kids]) => kids.some(k => k.address === terminal))?.[0];
+    if (parent && cfg("onesub")) this.toggle_helper(terminal, parent); else unpark(terminal);
+  }
+
   menuView(t) {
     const close = () => closeOverlay(props().overlay);
     if (props().menu === "hidden") {
       return v_flex().w_full().bg(t.popover).border_1().border_color(t.border).children(this.hiddenWindows().map(k =>
         h_flex().id(`wt-hm-${k.address}`).h(24).px(8).gap(8).items_center().flex_none().text_size(12.5).text_color(t.foreground)
           .hover(el => el.bg(t.hover)).cursor_pointer()
-          .on_click(() => { unpark(k.address); close(); })
+          .on_click(() => { this.restore(k.address); close(); })
           .child(k.program?.icon ? svg(mono(k.program.icon)).size(16).text_color(t.foreground) : icon("terminal", 14))
           .child(div().flex_1().min_w(0).truncate().child(session(k.title) || k.name || k.program?.name || k.address))));
     }
@@ -339,6 +368,14 @@ export default class WintermSide extends View {
   // 작업 표시줄처럼: 보고 있는 창을 누르면 최소화, 다른 창이면 이동. 오른쪽 클릭은 메뉴.
   // 에이전트가 아닌 터미널도 같은 칸으로 (지금 화면의 것)
   // 창 칸 우클릭 메뉴: 누른 칸의 왼쪽에 맞추고 아래를 상태 표시줄 위에 붙인다 (98 = 24 × 4 + 테두리 2)
+  // 새 창 목록: 다른 우클릭 메뉴처럼 누른 칸 왼쪽에 맞춰 하단바 바로 위에. 높이 식은 winterm-new-menu 와 같다
+  newMenu(left, more = {}, extra = 0) {
+    const known = shared("new-menu.agents")?.[spaces().find(s => s.active)?.machine ?? ""] ?? [];
+    const installed = known.filter(a => a.installed).length, n = installed + Math.min(2, known.length - installed);
+    const height = Math.min(400, 131 + Math.max(1, n) * 24) + extra;
+    openOverlay({ mod: "winterm-new-menu", kind: "popup", frame: "none", width: 250, height,
+      at: { x: 5 + (cfg("cards") ? 31 : 0) + left, y: (shared("wt.floor") ?? 1008) - height }, props: more });
+  }
   chipMenu(left, target) {
     openOverlay({ mod: "winterm-menu", kind: "popup", frame: "none", width: 200, height: 98,
       at: { x: 5 + (cfg("cards") ? 31 : 0) + left, y: (shared("wt.floor") ?? 1008) - 98 }, props: { tab: "agent", target } });
@@ -363,7 +400,10 @@ export default class WintermSide extends View {
         () => { if (!this.moved) a.focused ? park(a.address) : run("pane.focus", { pane: a.pane }); }, () => this.press(a.pane), n && !mini ? `+${n}` : null, fill)
         .w(mini ? 26 : this.box).overflow_hidden().when(mini, el => el.px(0).justify_center()).when(a.status === "done", el => el.bg(tint("done")))
         .when(a.status === "blocked" || a.status === "error", el => el.bg(tint("blocked")))
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.chipMenu(left, { pane: a.pane, terminal: a.address, pinned: a.pinned, name: title }); });
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); const main = !terminals().find(k => k.address === a.address)?.parent;
+          const target = { pane: a.pane, terminal: a.address, pinned: a.pinned, name: title };
+          if (!main) return this.chipMenu(left, target);
+          this.newMenu(left, { helper: target }, a.pinned ? 24 : 0); });
   }
 
   // 칸은 화면에서 읽는 순서대로 선다(윗줄 왼→오, 그다음 아랫줄). 고정한 것만 맨 앞.
@@ -385,7 +425,7 @@ export default class WintermSide extends View {
       return item(`wt-hd-${k.address}`,
         k.program?.icon ? svg(mono(k.program.icon)).size(16).flex_none().text_color(t.foreground) : icon("terminal", 14),
         mini ? null : name, false, T(`${name} (hidden, click to restore)`, `${name} (숨김, 눌러서 꺼내기)`),
-        () => { if (!this.moved) unpark(k.address); }, () => { this.dragHidden = k.address; this.moved = false; this.hold = 0; })
+        () => { if (!this.moved) this.restore(k.address); }, () => { this.dragHidden = k.address; this.moved = false; this.hold = 0; })
         .overflow_hidden().opacity(0.4).when(mini, el => el.px(0).justify_center()).when(k.status === "working", el => el.bg(tint("working"))).when(k.status === "done" && !seen.has(k.address), el => el.bg(tint("done")));
     };
     const parents = new Map(terminals().map(k => [k.address, k.parent])), away = new Set(hidden);
@@ -401,6 +441,7 @@ export default class WintermSide extends View {
       hid ? hiddenChip(x, mini) : x.address ? this.agentChip(t, item, x, left, mini) : this.shellChip(t, item, x, left, mini)));
     const d = spots.findIndex(s => !s.hid && s.x.pane === this.drag);
     const top = d < 0 ? [] : cards.splice(d, 1);
+    this.chips_w = width; // 새 창 버튼의 왼쪽 자리
     return div().relative().flex_none().h_full().w(width)
       // 놓기 전까지는 칸 줄을 벗어나도 잡고 있다. 가로 위치로만 자리를 정한다
       .on_window_mouse_move((e, cx) => {
@@ -492,6 +533,25 @@ export default class WintermSide extends View {
   }
 
   // 한 탭 최대 창 수를 넘으면, 어떤 방법으로 열었든 넘친 창은 새 탭으로 옮긴다 (숨긴 뒤 다음 박자에 다시 연다)
+  // onesub 을 끔→켬으로 바꾸면 바로 정리한다. 다른 탭은 그 탭에 갔을 때 한 번 (옮기려면 그 탭을 골라야 해서)
+  tidy() {
+    const on = cfg("onesub"), was = this.onesub;
+    this.onesub = on;
+    if (!on) { this.pending = null; return; }
+    if (was !== false && !this.pending?.size) return;
+    const all = panes(), subs = subsByParent(terminals());
+    if (was === false) this.pending = new Set(all.filter(p => openKids(all, p, subs).length).map(p => p.pane));
+    if ((shared("wt.busy") ?? 0) > Date.now()) return;
+    const tab = all.find(p => p.focused)?.tab, next = tidyJob(all.filter(p => p.tab === tab), subs, this.pending);
+    if (!next) return;
+    this.pending.delete(next.main);
+    this.attach(next.job);
+  }
+  // 명령은 화면에 반영되는 데 시간이 걸려서, 순서대로 기다리는 winterm-attach 에 맡긴다
+  attach(job) {
+    setShared("wt.busy", Date.now() + 1500);
+    openOverlay({ mod: "winterm-attach", kind: "window", frame: "none", width: 2, height: 2, at: { x: 0, y: 0 }, props: { job } });
+  }
   spill() {
     const all = panes();
     const m = this.moving;
@@ -647,14 +707,14 @@ export default class WintermSide extends View {
               .child(div().line_height("15px").text_size(11).text_color(t.foreground).child(label[a.status] ?? a.status)))
             .child(div().line_height("14px").text_size(11).text_color(t.dim).child(ago(a.since))));
         // 트리 선: 세로선(left 9)에서 가로 가지(13)를 뻗는다. 마지막 줄은 세로선을 가운데서 끊는다 (└)
-        const branch = (last, child) => h_flex().relative().w_full().h(38).flex_none().pl(22)
-          .child(div().absolute().left(9).top(-4).w(1).h(last ? 23 : 42).bg(t.dim))
-          .child(div().absolute().left(9).top(19).w(13).h(1).bg(t.dim))
-          .when(Boolean(child), el => el.child(child));
+        const toRight = !side && cfg("tree") === "right";
+        // 위·아래 배치(!side)에서 트리 방향이 right 면 하위가 메인 오른쪽에 선다. 첫 줄의 가로선이 왼쪽 끝(메인)부터 들어오고 거기서 아래로 갈라진다
+        const branch = (last, child, first) => { const lead = first && toRight; return h_flex().relative().w_full().h(38).flex_none().pl(22)
+          .child(div().absolute().left(9).top(lead ? 19 : -4).w(1).h(lead ? (last ? 0 : 23) : last ? 23 : 42).bg(t.dim))
+          .child(div().absolute().left(lead ? 0 : 9).top(19).w(lead ? 22 : 13).h(1).bg(t.dim))
+          .when(Boolean(child), el => el.child(child)); };
         // 하위는 부모 카드 아래에 따로 박스로. 누르면 그 창으로 가고, 숨겨 둔 것은 꺼낸다
-        return v_flex().gap(4).overflow_hidden().when(side, el => el.w_full().flex_none()).when(!side, el => el.flex_1().min_w(0).max_w(300).h_full())
-          .child(head)
-          .child(div().relative().w_full().flex_none().h(Math.max(0, count * 42 - 4))
+        const list = div().relative().w_full().flex_none().h(Math.max(0, count * 42 - 4))
             // 하위 줄을 끌면 순서가 바뀐다 (42 = 줄 38 + 간격 4). 트리 선은 자리에 두고 카드만 미끄러진다
             .on_window_mouse_up("left", () => { this.subDrag = null; })
             .on_window_mouse_move((e, cx) => {
@@ -669,7 +729,7 @@ export default class WintermSide extends View {
               setShared("wt.sub_order", [...saved.filter(k => !keys.includes(k)), ...moveTo(keys, drag.key, to)]);
               cx.notify();
             })
-            .children(mine.slice(0, count).map((_, i) => branch(!more && i === count - 1, null).absolute().top(i * 42).left(0)))
+            .children(mine.slice(0, count).map((_, i) => branch(!more && i === count - 1, null, i === 0).absolute().top(i * 42).left(0)))
             // 그리는 차례는 주소순으로 고정해서, 자리만 바뀌고 카드는 같은 것으로 남게 한다
             .children(mine.slice(0, count).map((k, i) => [k, i]).sort(([x], [y]) => x.address.localeCompare(y.address)).map(([k, i]) =>
               h_flex().id(`wt-card-slot-${k.address}`).gap(4).absolute().top(i * 42).left(22).right(0).h(38).transition("top", SLIDE)
@@ -684,32 +744,42 @@ export default class WintermSide extends View {
             .child(h_flex().flex_none().gap(5).items_center()
               .when(Boolean(color[k.status]), el => el.child(div().size(7).rounded(4).flex_none().bg(color[k.status])))
               .child(div().text_size(11).text_color(t.muted).child(label[k.status] ?? T("Running", "실행 중")))))
-                .child(stateBox(k.address)))))
-          .when(more, el => el.child(branch(true, div().pl(10).flex_1().text_size(11).text_color(t.dim).child(T(`+${mine.length - cfg("subrows") + 1} more`, `+${mine.length - cfg("subrows") + 1}개 더`))))); }));
+                .child(stateBox(k.address))));
+        const rest = more && branch(true, div().pl(10).flex_1().text_size(11).text_color(t.dim).child(T(`+${mine.length - cfg("subrows") + 1} more`, `+${mine.length - cfg("subrows") + 1}개 더`)));
+        const tree = v_flex().gap(4).flex_1().min_w(0).child(list).when(more, el => el.child(rest));
+        if (!toRight) return v_flex().gap(4).overflow_hidden().when(side, el => el.w_full().flex_none()).when(!side, el => el.flex_1().min_w(0).max_w(300).h_full())
+          .child(head).child(tree.flex_none().w_full());
+        // 메인(왼쪽) ─ 하위(오른쪽). 6 = 메인 가운데(25)와 첫 하위 가운데(19)를 맞춘다
+        return h_flex().items_start().overflow_hidden().flex_1().min_w(0).max_w(mine.length ? 580 : 300).h_full()
+          .child(div().flex_1().min_w(0).child(head))
+          .when(mine.length > 0, el => el.child(div().flex_none().w(10).h(1).mt(25).bg(t.dim)).child(tree.mt(6))); }));
   }
 
   // 하위 창은 메인 에이전트가 있는 탭에 펼친다. 거기서 선택된 창을 다시 누르면 숨긴다
+  // 설정 onesub 이 켜져 있으면 메인 옆 하위는 하나만: 다른 하위를 열면 열려 있던 형제는 숨기고 메인 바로 오른쪽에 연다
   toggle_helper(terminal, parent) {
     const all = panes(), at = all.find(p => p.terminal === terminal), home = all.find(p => p.terminal === parent);
+    const kids = (subsByParent(terminals()).get(parent) ?? []).map(k => k.address);
+    const others = home && cfg("onesub") ? all.filter(p => p.tab === home.tab && p.terminal !== terminal && kids.includes(p.terminal)).map(p => p.terminal) : [];
     if (at && (!home || at.tab === home.tab)) {
       const tab = spaces().find(s => s.active)?.tabs.find(c => c.active)?.id;
-      if (at.focused && at.tab === tab) park(terminal); else run("pane.focus", { pane: at.pane });
-      return;
+      if (at.focused && at.tab === tab) return park(terminal);
+      if (others.length) { setShared("wt.busy", Date.now() + 1500); others.forEach(park); }
+      return run("pane.focus", { pane: at.pane });
     }
     if (!home) return unpark(terminal);
-    const spot = nextSpot(all, terminals(), home.tab) ?? (all.filter(p => p.tab === home.tab).length < cfg("max") ? { pane: home.pane, place: "right" } : null);
-    if (!spot) { run("pane.focus", { pane: home.pane }); return unpark(terminal); }
-    // 명령은 화면에 반영되는 데 시간이 걸려서, 순서대로 기다리는 winterm-attach 에 맡긴다
-    setShared("wt.busy", Date.now() + 1500);
-    openOverlay({ mod: "winterm-attach", kind: "window", frame: "none", width: 2, height: 2, at: { x: 0, y: 0 },
-      props: { job: { terminal, target: spot.pane, dir: spot.place } } });
+    // 끄면 전처럼 탭 맨 오른쪽에 이어 연다
+    const spot = (!cfg("onesub") && nextSpot(all, terminals(), home.tab)) || { pane: home.pane, place: "right" };
+    if (all.filter(p => p.tab === home.tab).length - others.length >= cfg("max")) { run("pane.focus", { pane: home.pane }); return unpark(terminal); }
+    this.attach({ terminal, target: spot.pane, dir: spot.place, drop: others });
   }
 
   // 카드 영역 높이: 하위가 가장 많은 카드에 맞춘다 (최대 4줄)
   fit_cards() {
     const subs = subsByParent(terminals());
     const rows = Math.min(cfg("subrows"), Math.max(0, ...agents().map(a => subs.get(a.address)?.length ?? 0)));
-    const height = 61 + rows * 42; // 테두리 1 + 여백 10 + 카드 50, 하위 박스 38 + 간격 4
+    // 테두리 1 + 여백 10. 오른쪽 트리: 메인 50 과 하위 줄(6 + 줄 38, 간격 4) 중 큰 쪽. 아래 트리: 메인 50 + 하위 줄
+    const height = cfg("tree") === "right" ? 11 + Math.max(50, rows * 42 + 2) : 61 + rows * 42;
     if (height !== this.cards_height) { this.cards_height = height; setShared("wt.cards_h", height); run("layout.resize", { id: props()?.dir === "bottom" ? "agent-cards-bottom" : "agent-cards", px: height }); }
   }
 
@@ -764,7 +834,7 @@ export default class WintermSide extends View {
       .child(h_flex().flex_1().min_w(0).h_full().items_center().overflow_hidden().border_l_1().border_color(t.border).child(this.windowChips(t, item, icons, seen))
       // + 새 창은 마지막 창 칸에 바로 붙인다
       .when(cfg("add"), bar => bar.child(item("wt-st-w-add", icon("plus", 14), T("New", "새 창"), false, T("New window", "새 창"),
-        () => openOverlay({ mod: "winterm-new-menu", kind: "popup", frame: "none", width: 250, height: 400 })).border_r_1().border_color(t.border).w(80)
+        () => this.newMenu(this.chips_w ?? 0)).border_r_1().border_color(t.border).w(80)
         // 창이 많아 칸을 좁힐 때는 남는 폭을 다 써서 머신 칸에 딱 붙인다(선이 두 줄 되지 않게 오른쪽 선은 뺀다)
         .when(this.box < 180, el => el.flex_1().justify_center().border_r(0)))))
       // 오른쪽 고정 구역의 폭: 알림이 숨긴 창 칸 위치를 계산할 때 쓴다

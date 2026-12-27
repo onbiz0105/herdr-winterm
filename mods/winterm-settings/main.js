@@ -896,6 +896,8 @@ export default class Settings extends View {
         ...this.layoutOptionRows(t, (key) => key === "cards_place"),
         this.row(t, T("Show agent cards", "에이전트 카드 열기"), null,
           this.toggle(t, "st-cards-open", shown(layout(), cardsId), (_e, cx) => { run("layout.toggle", { id: cardsId }); cx.timer.after(150, () => cx.notify()); })),
+        this.cfgPick(t, "tree", T("Helper tree direction", "하위 에이전트 트리 방향"), T("For cards at the top or bottom.", "카드가 위나 아래에 있을 때"), [["right", T("Right", "오른쪽")], ["down", T("Down", "아래")]]),
+        this.cfgToggle(t, "onesub", T("One helper beside its agent", "메인 옆에 하위 에이전트 하나만"), T("Opening another helper hides the open one.", "다른 하위를 열면 열려 있던 것은 숨깁니다")),
         this.cfgPick(t, "subrows", T("Helper rows per card", "카드의 하위 에이전트 줄"), null, [[2, "2"], [4, "4"], [8, "8"]]),
       ]))
       .when(this.layoutOptionRows(t, (key) => key !== "cards_place").length > 0, (el) => el.child(this.group(t, T("Panes", "창"), this.layoutOptionRows(t, (key) => key !== "cards_place"))))

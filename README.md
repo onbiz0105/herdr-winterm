@@ -20,6 +20,9 @@ A set of layouts, themes and mods for the [Herdr](https://github.com/herdrdev/he
 - Agent cards that show the state: working, done, idle or needs you
 - Cards at the top, bottom, left or right (right-click the status bar button)
 - Sub-agents hang under their parent card as a tree: drag to reorder, click the eye to open or hide
+- The helper tree can grow to the right of its agent or below it (Settings > Screen)
+- One helper opens beside its agent, split half and half (can be turned off)
+- Right-click an agent on the status bar to start a new helper under it
 
 **Notifications you will not miss**
 - A color strip tells "finished" apart from "needs you"

@@ -1,7 +1,14 @@
 // 옮기기 순서. 명령은 바로 끝나지 않아서, 앞 명령이 화면에 반영된 뒤에 다음 것을 부른다
-export function step(stage, all, { terminal, target, dir }) {
+export function step(stage, all, { terminal, target, dir, drop = [] }) {
   const place = dir === "up" || dir === "down" ? "down" : "right";
   const has = all.some(p => p.terminal === terminal);
+  // 바꿔 끼우기: drop 창부터 하나씩 숨기고 화면에서 사라진 뒤에 넘어간다. stage -n = drop 을 n 개 숨기라고 한 상태
+  if (stage <= 0) {
+    const sent = -stage;
+    if (sent > 0 && all.some(p => p.terminal === drop[sent - 1])) return { next: stage };
+    if (sent < drop.length) return { next: stage - 1, run: ["terminal.park", { terminal: drop[sent] }] };
+    stage = 0;
+  }
   // 숨겨진 창은 숨길 것이 없으니 바로 열러 간다
   if (stage === 0 && !has && dir !== "tab") return { next: 1 };
   if (stage === 0) return { next: 1, run: ["terminal.park", { terminal }] };
