@@ -915,7 +915,7 @@ export default class Settings extends View {
   behavior(t, cx) {
     return v_flex().w_full().gap(22).child(this.group(t, T("Closing and opening", "열기와 닫기"), [
       this.cfgPick(t, "confirm", T("Ask before closing", "닫기 전 확인"), null, [["menu", T("Buttons and menus", "버튼·메뉴만")], ["always", T("Shortcuts too", "단축키도")], ["never", T("Never", "안 함")]]),
-      this.cfgPick(t, "max", T("Windows per tab", "한 탭의 최대 창 수"), T("Beyond this a new tab opens.", "초과하면 새 탭에서 열립니다."), [[2, "2"], [3, "3"], [4, "4"]]),
+      this.cfgPick(t, "max", T("Windows per tab", "한 탭의 최대 창 수"), T("Beyond this a new tab opens.", "초과하면 새 탭에서 열립니다."), [[2, "2"], [4, "4"], [6, "6"], [8, "8"]]),
     ]))
       .child(this.group(t, T("Terminal", "터미널"), [this.look(t, cx, "scroll")]))
       .child(this.group(t, T("Effects", "효과"), [this.cfgToggle(t, "anim", T("Animations", "애니메이션"), T("Sliding tabs and window previews.", "탭과 창 미리보기의 슬라이드 효과"))]));

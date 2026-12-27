@@ -13,12 +13,13 @@ A set of layouts, themes and mods for the [Herdr](https://github.com/herdrdev/he
 **Familiar windows**
 - Top tab bar, window title bars and a bottom status bar
 - Drag windows to move or swap them, minimize them and bring them back
-- Up to 4 windows per tab (configurable); the next one opens in a new tab
+- Up to 8 windows per tab (configurable), side by side; the next one opens in a new tab
+- Drag a title bar onto a tab to move the window there, or onto **+** for a new tab
 
 **Agents at a glance**
 - Agent cards that show the state: working, done, idle or needs you
 - Cards at the top, bottom, left or right (right-click the status bar button)
-- Sub-agents appear inside their parent card
+- Sub-agents hang under their parent card as a tree: drag to reorder, click the eye to open or hide
 
 **Notifications you will not miss**
 - A color strip tells "finished" apart from "needs you"

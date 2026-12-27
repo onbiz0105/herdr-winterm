@@ -97,7 +97,7 @@ export default class Pane extends View {
       .on_mouse_down("left", () => press(pane))
       .on_window_mouse_up("left", (e) => {
         const g = shared("wt.grab");
-        if (g?.pane === pane) end(slotAt(g.slots, e.position) < 0);
+        if (g?.pane === pane) end(slotAt(g.slots, e.position) < 0, e.position);
       })
       .on_window_mouse_move((e) => {
         // 이 창의 자리를 적어 둔다. 옮길 길 미리보기가 읽는다

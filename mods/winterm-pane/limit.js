@@ -1,5 +1,5 @@
 import { cfg } from "./cfg.js";
-// 한 탭 4칸. 꽉 찼으면 처음부터 새 탭에 열어 깜빡이지 않게 한다. run(...capped(명령, 인자, panes()))
+// 한 탭 최대 창 수(기본 8). 꽉 찼으면 처음부터 새 탭에 열어 깜빡이지 않게 한다. run(...capped(명령, 인자, panes()))
 export function capped(command, args = {}, all) {
   const split = command === "pane.split" && !args.mod;
   const beside = (command === "terminal.open" || command === "terminal.keep") && ["right", "down"].includes(args.place);

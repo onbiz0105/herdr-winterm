@@ -34,3 +34,11 @@ export const half = (s, dir) => ({
   x: dir === "right" ? s.x + s.w / 2 : s.x, y: dir === "down" ? s.y + s.h / 2 : s.y,
   w: dir === "left" || dir === "right" ? s.w / 2 : s.w, h: dir === "up" || dir === "down" ? s.h / 2 : s.h,
 });
+
+// 제목줄을 끌어 놓은 곳이 위쪽 탭이면 그 탭 id, 탭 뒤의 + 면 "new" (30 = + 버튼 폭)
+export function tabAt(bar, p) {
+  if (!bar || !p || p.y < bar.y || p.y >= bar.y + bar.h || p.x < bar.x) return null;
+  const end = bar.x + bar.ids.length * bar.tabw;
+  if (p.x >= end) return p.x < end + 30 ? "new" : null;
+  return bar.ids[Math.floor((p.x - bar.x) / bar.tabw)];
+}
